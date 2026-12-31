@@ -54,17 +54,17 @@
 <canvas id="stage"></canvas>
 
 <main id="title">
-  <h1 data-t="title">अनानास की सर्पिल छिलाई</h1>
+  <div><h1 data-t="title">अनानास की सर्पिल छिलाई</h1><p id="stars"></p></div>
   <div class="menu">
     <button id="start" class="main" disabled><span id="startText">तैयारी हो रही है</span><i id="bar"></i></button>
-    <button id="pluck" class="plain" data-t="pluck" disabled>हाथ से तोड़ें</button>
+    <div class="row"><button id="daily" class="plain" data-t="daily" disabled>आज का अनानास</button><button id="pluck" class="plain" data-t="pluck" disabled>हाथ से तोड़ें</button></div>
     <button id="how" class="plain" data-t="how">कैसे खेलें</button>
     <button id="langOpen" class="link"></button>
   </div>
 </main>
 
 <div id="hud">
-  <output id="remain"></output>
+  <div id="left"><output id="score"></output><span id="time"></span><output id="remain"></output><span id="golds"></span><div id="goals" hidden></div></div>
   <div>
     <button id="done" class="chip" data-t="done"></button>
     <button id="gear" class="chip round" data-a="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h3m5 0h8"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="9.500" cy="17" r="2.500"/></svg></button>
@@ -72,21 +72,25 @@
 </div>
 <p id="hint" role="status"></p>
 <p id="count" role="status"></p>
+<div id="pops" aria-hidden="true"></div>
 
 <section id="result" class="sheet" hidden>
   <p id="message"></p>
+  <p id="rScore"></p>
+  <p id="rTime"></p>
   <dl>
     <div><dt data-t="flesh"></dt><dd id="rFlesh"></dd></div>
     <div><dt data-t="missed"></dt><dd id="rMissed"></dd></div>
-    <div><dt data-t="chain"></dt><dd id="rChain"></dd></div>
+    <div><dt data-t="gold"></dt><dd id="rGold"></dd></div>
   </dl>
-  <div class="row"><button id="again" class="main" data-t="again"></button><button id="share" class="plain" data-t="share"></button></div>
+  <button id="again" class="main" data-t="again"></button>
+  <div class="row"><button id="retry" class="plain" data-t="restart"></button><button id="share" class="plain" data-t="share"></button></div>
 </section>
 
 <dialog id="howBox">
   <h2 data-t="how"></h2>
   <ol><li data-t="s0"></li><li data-t="s1"></li><li data-t="s2"></li><li data-t="s3"></li></ol>
-  <p data-t="s6"></p><p data-t="s7"></p><p data-t="s4"></p><p data-t="s5"></p><p id="pcHelp"></p>
+  <p data-t="s8"></p><p data-t="s9"></p><p data-t="s6"></p><p data-t="s7"></p><p data-t="s4"></p><p data-t="s5"></p><p id="pcHelp"></p>
   <button class="main close" data-t="close"></button>
 </dialog>
 <dialog id="setBox">

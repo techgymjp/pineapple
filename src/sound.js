@@ -38,6 +38,7 @@ export async function prepare(onProgress = () => {}) {
   make.snap = [.25, d => { burst(d, 0, 700, .12, .9); tone(d, 0, 95, .16, .4); }];
   make.free = [1, d => { burst(d, 0, 900, .1, .7); [10, 12, 14, 15].forEach((s, i) => tone(d, i * .06, hz(s), .7, .13)); }];
   make.zaku = [.45, d => { burst(d, 0, 1900, .07, 1, .6); burst(d, .045, 900, .16, .9, .7); burst(d, .11, 2600, .12, .5); tone(d, .03, 120, .16, .35); }];
+  make.gold = [1.3, d => [10, 12, 14, 15, 17, 20].forEach((s, i) => { tone(d, i * .07, hz(s), .8, .15); tone(d, i * .07, hz(s) * 2, .4, .05, 1); })];
   make.thud = [.3, d => { tone(d, 0, 82, .2, .6); burst(d, 0, 260, .09, .6); }];
   // 「ポコッ」：下から上へすばやく上がる、丸い音
   for (let s = 0; s < 5; s++) make['poko' + s] = [.32, d => {

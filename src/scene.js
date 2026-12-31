@@ -92,7 +92,8 @@ export function createStage(canvas) {
   const hideMat = new THREE.MeshStandardMaterial({ roughness: .6, side: THREE.DoubleSide }); // 皮の模様は、今の実と同じものを使う
   const pieceMesh = new THREE.InstancedMesh(new THREE.BufferGeometry(), [hideMat, new THREE.MeshStandardMaterial({ map: juicy, vertexColors: true, roughness: .24, emissive: '#c98a10', emissiveIntensity: .2 })], C.kinds.pluck.eyes);
   const chipMesh = new THREE.InstancedMesh(chipGeometry(), [hideMat, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .35, side: THREE.DoubleSide })], 26);
-  const moving = [eyeMesh, plugMesh, linkMesh, blobMesh, dropMesh, bractMesh, pieceMesh, chipMesh];
+  const ringMesh = new THREE.InstancedMesh(ringGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false }), 4); ringMesh.renderOrder = 3;
+  const moving = [ringMesh, eyeMesh, plugMesh, linkMesh, blobMesh, dropMesh, bractMesh, pieceMesh, chipMesh];
   for (const m of moving) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
   const white = new THREE.Color(1, 1, 1);
   for (let i = 0; i < MAX_EYES; i++) eyeMesh.setColorAt(i, white);
@@ -178,7 +179,7 @@ export function createStage(canvas) {
     eyeMesh.instanceColor.needsUpdate = true;
     renderer.render(scene, camera);
   }
-  return { THREE, renderer, camera, U, SUN, TABLE, eyeMesh, plugMesh, linkMesh, blobMesh, dropMesh, bractMesh, pieceMesh, chipMesh, crown, base, setFruit, knife, setPale, resize, surface, onPlane, toScreen, uploadGroove, watchSpeed, render,
+  return { THREE, renderer, camera, U, SUN, TABLE, eyeMesh, plugMesh, linkMesh, blobMesh, dropMesh, ringMesh, bractMesh, pieceMesh, chipMesh, crown, base, setFruit, knife, setPale, resize, surface, onPlane, toScreen, uploadGroove, watchSpeed, render,
     get pxPerUnit() { return pxPerUnit; }, get ratio() { return ratio; } };
 }
 
@@ -528,6 +529,12 @@ function wholeFruit() {
   const bract = new THREE.InstancedMesh(bractGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7, side: THREE.DoubleSide }), eyes.length), o = new THREE.Object3D();
   eyes.forEach((e, i) => { const r = prof(e.y) * 1.0; o.position.set(Math.sin(e.theta) * r, e.y, Math.cos(e.theta) * r); o.rotation.set(0, e.theta, 0); o.scale.setScalar(.85 + rnd() * .3); o.updateMatrix(); bract.setMatrixAt(i, o.matrix); });
   return { body, bract };
+}
+/** 金の目の輪。黄色い実の上でも見えるように、こげ茶で縁取る */
+function ringGeometry() {
+  const g = new THREE.RingGeometry(.122, .192, 36, 6), p = g.attributes.position, c = [], gold = new THREE.Color('#ffe14d'), dark = new THREE.Color('#4a1e06');
+  for (let i = 0; i < p.count; i++) { const r = Math.hypot(p.getX(i), p.getY(i)), q = r > .135 && r < .178 ? gold : dark; c.push(q.r, q.g, q.b); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g;
 }
 /** 葉：中央がくぼみ、先へ反る。縁に小さなトゲ */
 function leafGeometry() {

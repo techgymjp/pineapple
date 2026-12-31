@@ -17,9 +17,9 @@ await Promise.all([0, 1].map(async w => {
     await see('title'); await p.evaluate(() => how.click()); await see('how');
     if (await p.evaluate(() => pcHelp.textContent)) { bad++; console.log(l, 'スマホにPCの説明'); }
     await p.evaluate(() => { howBox.close(); setBox.showModal(); }); await see('settings');
-    const { text } = await import('../src/i18n.js'); await p.evaluate(t => { setBox.close(); document.body.dataset.screen = 'final'; count.textContent = t.count.replace('{n}', 34); }, text[l]); await see('count'); await p.evaluate(t => { document.body.dataset.screen = 'play'; hint.textContent = t.hCut; }, text[l]); await see('cut'); await p.evaluate(() => { count.textContent = ''; });
-    await p.evaluate(t => { setBox.close(); document.body.dataset.screen = 'play'; remain.textContent = t.remain.replace('{n}', 320); hint.textContent = t.hTurn; }, text[l]); await see('play');
-    await p.evaluate(t => { document.body.dataset.screen = 'result'; result.hidden = false; message.textContent = t.left.at(-1).replace('{n}', 12); rFlesh.textContent = '90%'; rMissed.textContent = 12; rChain.textContent = 25; }, text[l]); await see('result');
+    const { text } = await import('../src/i18n.js'); await p.evaluate(t => { setBox.close(); document.body.dataset.screen = 'final'; count.textContent = t.count.replace('{n}', 34); }, text[l]); await see('count'); await p.evaluate(t => { document.body.dataset.screen = 'play'; hint.textContent = t.hGold; goals.hidden = false; goals.innerHTML = ['No. 12', `★ ${t.flesh} 86%+`, `★ ${t.missed} 0`, `★ ${t.gold} 4+`].map(v => `<span>${v}</span>`).join(''); }, text[l]); await see('cut'); await p.evaluate(() => { count.textContent = ''; });
+    await p.evaluate(t => { setBox.close(); document.body.dataset.screen = 'play'; remain.textContent = t.remain.replace('{n}', 320); score.textContent = '128,450'; window.time.textContent = '12:34'; goals.hidden = true; hint.textContent = t.hTurn; }, text[l]); await see('play');
+    await p.evaluate(t => { document.body.dataset.screen = 'result'; result.hidden = false; message.textContent = t.left.at(-1).replace('{n}', 12); rFlesh.textContent = '90%'; rMissed.textContent = 12; rGold.textContent = 5; for (const [i, g] of [[rFlesh, '86%+'], [rMissed, '0'], [rGold, '4+']]) { i.parentNode.dataset.goal = g; i.parentNode.classList.add('star'); } rScore.innerHTML = `<strong>128,450</strong><small>${t.record}</small>`; rTime.textContent = `${t.time} 12:34  ${t.record}`; }, text[l]); await see('result');
     await p.close();
   }
 }));

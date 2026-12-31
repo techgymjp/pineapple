@@ -16,7 +16,7 @@ const root = document.documentElement;
 const ROOTED = 0, LOOSE = 1, PEELED = 2;
 
 // ================================================================ 言語
-let lang, t;
+let lang, t, lastStars = 0;
 function setLang(l) {
   lang = l; t = text[l]; root.lang = l; root.dir = RTL.includes(l) ? 'rtl' : 'ltr';
   document.title = pageTitle(l);
@@ -37,6 +37,8 @@ let phi = 0, phiTo = null, spin = 0, screen = 'title', left = eyes.length, chain
 let guideMode = 'auto', skill = 0, misses = 0, reads = 0; // 光る道の出し方と、慣れの度合い
 // phase：'top' 葉と底を切る、'skin' 皮をむく、'carve' 彫ってはがす、'pluck' ちぎる
 let phase = 'carve', no = 0, plucking = false, best = 0, used = {}, caps = [], lift = 0, open = 0, tilt = 0, chips = [], pickNo = 0;
+// 点と目標。gold=今の金の目（番号の組）、golds=これまでの成否
+let daily = '', time = 0, timing = false, score = 0, combo = 0, gold = null, golds = [], rng = Math.random, goal = null, shownScore = 0;
 let reveal = null, fade = 0, final = null, clock = 0, awake = 0, pale = false;
 const stir = (s = .5) => { awake = Math.max(awake, clock + s); };
 const fmt = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
@@ -49,10 +51,62 @@ function guideNow() {
   return guideMode === 'auto' && misses >= C.helpAfterMisses ? { ...best, show: Math.max(best.show, g[1].show) } : best;
 }
 const reading = () => guideNow().show === 0;
+const seeded = a => () => { a = a + 0x6D2B79F5 | 0; let q = Math.imul(a ^ a >>> 15, 1 | a); q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q; return ((q ^ q >>> 14) >>> 0) / 4294967296; };
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+/** この実で星をもらう条件 */
+const goalNow = () => { const k = daily ? 3 : no; return { flesh: Math.min(C.goalFlesh + k, C.goalFleshMax), gold: Math.min(C.goldRounds, C.goalGold + Math.floor(k / 4)), size: k < 3 ? 3 : 4 }; };
+const starsNow = () => [percent() >= goal.flesh, left === 0, golds.filter(Boolean).length >= goal.gold];
+
+// ================================================================ 金の目：全部を1本でつなげる道を読む
+/** 次の組を出す。まだ全部の目が残っている道から選ぶ */
+function nextGold() {
+  gold = null; if (golds.length >= C.goldRounds) return refresh();
+  const all = [];
+  for (const f of families) for (let l = 0; l < f.k; l++) {
+    let run = []; const flush = () => { if (run.length >= goal.size + 1) all.push(run); run = []; };
+    for (const n of lineOf(l, f.k)) { if (eyes[n].state === ROOTED) run.push(n); else flush(); } flush();
+  }
+  if (!all.length) return refresh();
+  // 前と違う向きの道を選びやすくする
+  const k = f => f[1] - f[0], last = golds.k, pool = all.filter(f => k(f) !== last), run = (pool.length ? pool : all)[Math.floor(rng() * (pool.length || all.length))];
+  // つながりが見えすぎないように、1つおきに置く。ただし正面から見える範囲に収める
+  const gap = run.length >= goal.size * 2 && Math.abs(families.find(f => f.k === k(run)).dTheta) * goal.size * 2 < 2 ? 2 : 1, span = (goal.size - 1) * gap, at = Math.floor(rng() * (run.length - span));
+  golds.k = k(run); gold = { ids: Array.from({ length: goal.size }, (_, i) => run[at + i * gap]), at: clock };
+  const mid = eyes[gold.ids[gold.ids.length >> 1]]; phiTo = phi + wrap(-mid.theta - phi); snd.play('reveal'); refresh(); stir(1);
+}
+/** 鎖が取れた時に、金の目がそろっていたかを見る */
+function judgeGold(r) {
+  if (gold) {
+    const got = gold.ids.filter(n => r.ids.some(e => e.n === n)).length, gone = gold.ids.some(n => eyes[n].state === PEELED);
+    if (got === gold.ids.length) { golds.push(true); let run = 0; for (let i = golds.length - 1; i >= 0 && golds[i]; i--) run++; addScore(C.goldPoints * run, r.head, true); snd.play('gold'); buzz(40); drip(r.head, 12, 1); setTimeout(() => gold && !final && nextGold(), 700); return true; }
+    if (gone) { golds.push(false); nextGold(); return true; }
+    return false;
+  }
+  if (!golds.length && phase === 'carve') { nextGold(); return true; }
+  return false;
+}
+const clockText = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+/** 最初に触れた時から、最後の1つを取るまで。設定や遊び方を開いている間は止まる */
+function countTime(dt) {
+  if (!timing || final || screen !== 'play' || document.querySelector('dialog[open]')) return;
+  time += Math.min(dt, 1); const s = clockText(time); if ($('time').textContent !== s) $('time').textContent = s;
+}
+function addScore(n, at, big) {
+  score += n; tmp2.copy(at).project(stage.camera);
+  pop('+' + n, (tmp2.x + 1) / 2 * innerWidth, (1 - tmp2.y) / 2 * innerHeight, big ? 'big' : ''); refresh();
+}
+function pop(text, x, y, cls = '') {
+  const e = document.createElement('b'); e.textContent = text; e.className = cls; e.style.left = clamp(x, cls === 'big' ? 90 : 60, innerWidth - (cls === 'big' ? 90 : 60)) + 'px'; e.style.top = clamp(y, 120, innerHeight - 130) + 'px';
+  $('pops').append(e); setTimeout(() => e.remove(), 1100);
+}
+
 /** 今の番号の実を、むく前の姿で置く。skip は確かめる時だけ使う */
 function newFruit(skip = false) {
-  const id = plucking ? 'pluck' + (no % 2 ? '-m' : '') : C.order[no < C.order.length ? no : 1 + (no - 1) % (C.order.length - 1)], [name, m] = id.split('-');
-  setFruit(name, !!m, .3); if (stage) stage.setFruit(id);
+  const day = daily ? [...daily].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261) : 0; rng = daily ? seeded(day) : Math.random;
+  const id = plucking ? 'pluck' + (no % 2 ? '-m' : '') : C.order[daily ? Math.floor(rng() * C.order.length) : no < C.order.length ? no : 1 + (no - 1) % (C.order.length - 1)], [name, m] = id.split('-');
+  const twist = daily ? rng() : .3; setFruit(name, !!m, twist); if (stage) stage.setFruit(id + twist);
+  time = 0; timing = false; $('time').textContent = '';
+  score = shownScore = combo = 0; gold = null; golds = []; goal = goalNow();
   eyes = LAYOUT.map(e => ({ ...e, pos: V3 && new V3(), prev: V3 && new V3(), up: V3 && new V3() }));
   phase = kind.pluck ? 'pluck' : skip ? 'carve' : 'top'; groove.reset(phase !== 'carve'); if (kind.pluck) groove.makeCells();
   caps = [1, -1].map(dir => ({ dir, on: phase === 'top' || (kind.pluck && dir > 0), x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, turn: 0 }));
@@ -65,6 +119,11 @@ function refresh() {
   if (!t) return;
   $('remain').textContent = phase === 'top' || phase === 'skin' ? '' : fmt(t.remain, { n: left });
   $('done').hidden = phase === 'top' || phase === 'skin';
+  const early = phase === 'top' || phase === 'skin', game = !kind.pluck && screen === 'play';
+  $('score').textContent = early || kind.pluck ? '' : score.toLocaleString('en');
+  $('golds').replaceChildren(...(early || kind.pluck ? [] : Array.from({ length: C.goldRounds }, (_, i) => { const e = document.createElement('i'); e.className = golds[i] === true ? 'on' : golds[i] === false ? 'off' : i === golds.length && gold ? 'now' : ''; return e; })));
+  $('goals').hidden = !(early && game);
+  if (goal && early) $('goals').replaceChildren(...[daily || `No. ${no + 1}`, `★ ${t.flesh} ${goal.flesh}%+`, `★ ${t.missed} 0`, `★ ${t.gold} ${goal.gold}+`].map(v => { const e = document.createElement('span'); e.textContent = v; return e; }));
   let h = '';
   if (screen === 'play' && phase !== 'carve') h = phase === 'top' ? t.hCut : phase === 'skin' ? t.hSkin : eyes.length - left < 3 ? t.hPluck : '';
   else if (screen === 'play') {
@@ -72,6 +131,7 @@ function refresh() {
     if (mode?.type === 'touch' && !mode.loose) h = reading() ? (reads < 2 ? t.hRead : '') : chains < 2 ? t.hTrace : '';
     else if (mode) h = mode.type === 'pull' && !ropeNow && chains < 2 ? t.hPull : '';
     else if (ready) h = chains < 3 ? t.hPull : '';
+    else if (gold && !golds.includes(true)) h = t.hGold;
     else if (chains < 1) h = t.hTouch;
     else if (chains < 3) h = t.hTurn;
   }
@@ -123,7 +183,7 @@ function down(ev) {
   snd.wake(); ev.preventDefault();
   ptr = { id: ev.pointerId, ...at(ev) }; ptr.x0 = ptr.x; ptr.y0 = ptr.y;
   try { $('stage').setPointerCapture(ev.pointerId); } catch {}
-  phiTo = null; spin = 0;
+  phiTo = null; spin = 0; timing = true;
   if (phase === 'top') return startCut();
   const h = phase === 'skin' ? rindAim() : stage.surface(ptr.x, ptr.y);
   if (phase === 'skin' && h) { mode = { type: 'skin', theta: h.theta, y: h.y > HALF - .35 ? HALF : h.y < -HALF + .3 ? -HALF : h.y, x: ptr.x, sy: ptr.y, speed: 4, cut: 0 }; refresh(); return stir(); }
@@ -220,7 +280,7 @@ function skinStep(dt) {
 }
 function endSkin() {
   snd.carve(0); stage.knife.visible = false; mode = null;
-  if (groove.skin < C.peelEnough) { groove.clearRind(); phase = 'carve'; snd.play('free'); buzz(18); phiTo = null; } else nextRind();
+  if (groove.skin < C.peelEnough) { groove.clearRind(); phase = 'carve'; snd.play('free'); buzz(18); phiTo = null; if (no || daily) nextGold(); } else nextRind();
   refresh(); stir();
 }
 /** 皮が残っている所を、正面へ回す。むいた帯のすぐとなりを選び、細い残りを作らない */
@@ -316,11 +376,16 @@ function cutAt(theta, y, deep) {
   for (const e of eyes) {
     if (Math.abs(e.y - y) > .3 || e.state === PEELED || (e.state === LOOSE && !e.weak)) continue;
     const mine = (e.n - m.eye.n) % f.k === 0, d = surfaceDist(theta, y, e.theta, e.y);
-    if (d < G.hitWidth * (mine ? 1 : .55) && deep > .55) loosen(e, f, false);
+    if (d < G.hitWidth * (mine ? 1 : .55) && deep > .55) { loosen(e, f, false); m.fresh = { e, d }; }
     else if (mine && e.state === ROOTED) {
       if (d < G.weakWidth) { e.near = true; m.touched.add(e); }
       else if (e.near && d > G.weakWidth + .03) loosen(e, f, true);
     }
+  }
+  // 目の真ん中を通れたかは、通り過ぎてから決まる
+  if (m.fresh) {
+    const { e } = m.fresh, d = surfaceDist(theta, y, e.theta, e.y); m.fresh.d = Math.min(m.fresh.d, d);
+    if (d > m.fresh.d + .015 * G.s) { e.just = m.fresh.d < G.hitWidth * C.justWidth; m.fresh = null; if (e.just) { combo++; if (combo > 2) { const p = stage.toScreen(e.theta + phi, e.y); pop('×' + combo, p.x - 34, p.y - 34, 'mini'); } } else combo = 0; }
   }
   // 1本つながったら、指を離さずそのまま引ける
   if (m.eye.state === LOOSE && m.eye.fam === f && lineReady(m.eye)) {
@@ -333,6 +398,8 @@ function endCarve() {
   for (const e of mode.touched) if (e.state === ROOTED && e.near) loosen(e, mode.f, true);
   // しくじりが続いたら、次に触れた時だけ道を光らせる
   const bad = [...m.touched].some(e => e.weak) || m.run > .5 && lineOf(m.eye.n, m.f.k).some(n => { const e = eyes[n]; return e.state === ROOTED && (e.y - m.eye.y) * (e.y - m.h) < 0; });
+  if (m.fresh) { m.fresh.e.just = m.fresh.d < G.hitWidth * C.justWidth; m.fresh = null; }
+  if (bad) combo = 0;
   if (m.run > .5) { misses = bad ? misses + 1 : 0; if (!bad && !m.guide.show) reads++; }
   snd.carve(0); stage.knife.visible = false; reveal = null;
 }
@@ -380,7 +447,9 @@ function finishRope(r) {
   // 切れた先は、別の鎖として実に残る
   const rest = r.ids[r.p]; if (rest && r.p) { const last = r.ids[r.p - 1]; if (last.above === rest) { last.above = rest.below = null; } else if (last.below === rest) { last.below = rest.above = null; } }
   r.ids = r.ids.slice(0, r.p);
-  if (left === 0) finale(); else if (r.p) faceRest();
+  if (r.p) addScore(r.ids.reduce((a, e, i) => a + C.eyePoints * (i + 1) * (e.just ? 2 : 1), 0), r.head); // 長い鎖ほど、1つの目が高くなる
+  const led = r.p && judgeGold(r);
+  if (left === 0) finale(); else if (r.p && !led) { if (gold && gold.ids.every(n => eyes[n].state === ROOTED)) phiTo = phi + wrap(-eyes[gold.ids[gold.ids.length >> 1]].theta - phi); else faceRest(); }
   refresh();
 }
 /** 目が多く残っている所を、正面へ向ける */
@@ -459,7 +528,20 @@ function result(n) {
   const words = n ? fmt(n === 1 ? t.left[0] : t.left.at(-1), { n }) : t.clean;
   // 日本語は、読点の所だけで折り返す
   $('message').replaceChildren(...(lang === 'ja' ? words.split(/(?<=、)/) : [words]).map(w => { const s = document.createElement('span'); s.textContent = w; return s; }));
-  $('rFlesh').textContent = percent() + '%'; $('rMissed').textContent = n; $('rChain').textContent = best; $('rChain').parentNode.hidden = !!kind.pluck;
+  $('rFlesh').textContent = percent() + '%'; $('rMissed').textContent = n;
+  const plain = !!kind.pluck; $('rGold').parentNode.hidden = $('rScore').hidden = plain; $('result').classList.toggle('plain', plain); lastStars = 0;
+  if (!plain) {
+    if (!n) score += C.cleanPoints + Math.round(Math.max(0, C.parBase + C.parEye * eyes.length - time)) * C.timePoints; score += percent() * C.fleshPoints; refresh();
+    const stars = starsNow(); lastStars = stars.filter(Boolean).length; $('rGold').textContent = golds.filter(Boolean).length;
+    [['rFlesh', goal.flesh + '%+'], ['rMissed', '0'], ['rGold', goal.gold + '+']].forEach(([id, g], i) => { const d = $(id).parentNode; d.classList.toggle('star', stars[i]); d.dataset.goal = g; });
+    const key = daily ? 'day.' + daily : 'best.' + no, old = +store.get(key) || 0, record = score > old; if (record) store.set(key, score);
+    if (!daily) store.set('star.' + no, Math.max(lastStars, +store.get('star.' + no) || 0));
+    $('rScore').replaceChildren(Object.assign(document.createElement('strong'), { textContent: score.toLocaleString('en') }), Object.assign(document.createElement('small'), { textContent: record && old ? t.record : old ? `${t.best} ${Math.max(old, score).toLocaleString('en')}` : t.score }));
+    stage && lastStars === 3 && snd.play('gold');
+  }
+  // タイムの自己ベストは、目を全部取った時だけ、実の種類ごとに残す
+  const tk = 'time.' + kind.name, was = +store.get(tk) || 0, sec = Math.floor(time), faster = !n && (!was || sec < was); if (faster) store.set(tk, sec);
+  $('rTime').textContent = `${t.time} ${clockText(time)}` + (faster && was ? `  ${t.record}` : was ? `  (${t.best} ${clockText(was)})` : '');
   show('result');
 }
 const percent = () => Math.round(groove.remaining * 100);
@@ -540,7 +622,7 @@ function pose(dt) {
     if (reveal && e.state === ROOTED) reveal.fams.forEach((f, i) => { if ((e.n - reveal.eye.n) % f.k === 0 && Math.abs(e.y - reveal.eye.y) < reveal.reach) g = Math.max(g, reveal.w[i] * reveal.vis); });
     if (reveal && e === reveal.eye && e.state === ROOTED) g = Math.max(g, .8); // 触れた目だけは、いつも光る
     e.glow = (e.glow || 0) + (g - (e.glow || 0)) * (1 - Math.exp(-16 * dt));
-    const b = 1 + e.glow * 2.2, dim = 1 - U.uDim.value * (1 - e.glow); col.setRGB(b * dim, b * .9 * dim, b * .7 * dim); eyeMesh.setColorAt(e.n, col);
+    const lit = gold && !final && gold.ids.includes(e.n) ? 2.6 : 0, b = 1 + e.glow * 2.2 + lit, dim = 1 - U.uDim.value * (1 - e.glow); col.setRGB(b * dim, b * (lit ? .8 : .9) * dim, b * (lit ? .3 : .7) * dim); eyeMesh.setColorAt(e.n, col);
   }
   for (const a of eyes) {
     const b = a.above;
@@ -551,6 +633,13 @@ function pose(dt) {
   }
   U.uSkin.value = +(kind.pluck || phase === 'top' || phase === 'skin'); stage.bractMesh.visible = !!U.uSkin.value; stage.chipMesh.visible = chips.some(c => c.life > 0); linkMesh.visible = plugMesh.visible = !kind.pluck; stage.pieceMesh.visible = !!kind.pluck;
   poseParts(dt);
+  for (let i = 0; i < 4; i++) { // 金の目の輪
+    const e = gold && !final && screen === 'play' && eyes[gold.ids[i]];
+    if (!e || e.state === PEELED && !ropeNow) mat.makeScale(zero, zero, zero);
+    else { const a = clock - gold.at - i * .16, q = a < 0 ? zero : G.s * (1 + .9 * Math.exp(-a * 5) + .07 * Math.sin(clock * 5)); vz.set(0, 1, 0).addScaledVector(e.up, -e.up.y).normalize(); vx.crossVectors(vz, e.up); mat.makeBasis(vx, vz, e.up).scale(tmp2.setScalar(q)); mat.setPosition(tmp.copy(e.pos).addScaledVector(e.up, .02)); stir(.1); }
+    stage.ringMesh.setMatrixAt(i, mat);
+  }
+  if (shownScore !== score && screen === 'play') { shownScore = Math.abs(score - shownScore) < 4 ? score : shownScore + (score - shownScore) * .2; $('score').textContent = phase === 'carve' ? Math.round(shownScore).toLocaleString('en') : ''; stir(.1); }
   for (let i = 0; i < 40; i++) {
     const d = drops[i]; let s = zero;
     if (d && d.life > 0) { d.life -= dt; d.v.y -= 9 * dt; d.p.addScaledVector(d.v, dt); s = Math.max(zero, d.life * 1.3); stir(.1); }
@@ -562,7 +651,7 @@ function pose(dt) {
 let last = 0, drawn = 0, realDt = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  const raw = (now - last) / 1000, dt = clamp(raw, .001, .05); last = now; clock += dt;
+  const raw = (now - last) / 1000, dt = clamp(raw, .001, .05); last = now; clock += dt; countTime(raw);
   if (screen === 'title') { if (LITE && now - drawn < 30) return; phi += dt * .22; stir(.1); } // 題名の画面は、ゆっくり回す
   if (clock > awake) return; // 動いていない時は描かない（電池と発熱のため）
   const step2 = screen === 'title' ? Math.min(.05, (now - drawn) / 1000) : dt; drawn = now;
@@ -602,24 +691,28 @@ function wire() {
   addEventListener('keydown', e => { if (document.querySelector('dialog[open]')) return; if (e.key === 'ArrowLeft') turn(-.4); if (e.key === 'ArrowRight') turn(.4); });
   document.querySelectorAll('.close').forEach(b => b.onclick = () => b.closest('dialog').close());
   document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
-  const begin = v => { snd.wake(); $('setBox').close(); plucking = v; newFruit(); show('play'); };
+  const begin = (v, day = '') => { snd.wake(); $('setBox').close(); plucking = v; daily = day; newFruit(); show('play'); };
+  $('daily').onclick = () => begin(false, today()); $('retry').onclick = () => begin(plucking, daily);
   $('start').onclick = () => begin(false); $('pluck').onclick = () => begin(true);
   $('how').onclick = () => openBox('howBox');
   $('langOpen').onclick = $('gear').onclick = () => { document.querySelector('#setBox .row').hidden = screen === 'title'; openBox('setBox'); };
   $('done').onclick = () => { snd.wake(); if (!final && !ropes.some(r => !r.done)) finale(); };
-  $('restart').onclick = () => begin(plucking);
-  $('again').onclick = () => { no++; store.set('no', no); begin(plucking); }; // 次の実は、大きさや形、巻く向きが変わる
-  $('home').onclick = () => { $('setBox').close(); plucking = false; newFruit(true); show('title'); };
+  $('restart').onclick = () => begin(plucking, daily);
+  $('again').onclick = () => { if (!daily) { no++; store.set('no', no); } begin(plucking); }; // 次の実は、大きさや形、巻く向きが変わる
+  $('home').onclick = () => { $('setBox').close(); plucking = false; daily = ''; newFruit(true); show('title'); total(); };
+  total();
   $('optSound').onchange = e => { snd.setSound(e.target.checked); store.set('sound', +e.target.checked); };
   $('optPale').onchange = e => { setPale(e.target.checked); store.set('pale', +pale); };
   $('optGuide').onchange = e => { guideMode = e.target.value; misses = 0; store.set('guide', guideMode); refresh(); };
   $('optLang').onchange = e => { store.set('lang', e.target.value); setLang(e.target.value); };
   $('share').onclick = share;
 }
+/** 題名の下に、集めた星の数を出す */
+function total() { let n = 0; for (let i = 0; i <= no; i++) n += +store.get('star.' + i) || 0; $('stars').textContent = n ? '★ ' + n : ''; }
 function setPale(v) { pale = v; stage.setPale(v); stir(); }
 async function share() {
   const url = 'https://techgymjp.github.io/pineapple/' + (lang === 'ja' ? '' : lang + '/');
-  const words = (kind.pluck ? fmt(t.sharePluck, { n: eyes.length - left }) : fmt(t.shareText, { p: percent(), n: left }) + (best ? ` ${t.chain}: ${best}` : '')) + ' #techgym';
+  const words = (kind.pluck ? fmt(t.sharePluck, { n: eyes.length - left }) : (daily ? `${t.daily} ${daily}\n` : '') + `${'★'.repeat(lastStars)}${'☆'.repeat(3 - lastStars)} ${t.score}: ${score}  ${t.time}: ${clockText(time)}\n` + fmt(t.shareText, { p: percent(), n: left }) + (best ? ` ${t.chain}: ${best}` : '')) + ' #techgym';
   if (LITE && navigator.share) { try { await navigator.share({ text: words, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   window.open('https://x.com/intent/post?text=' + encodeURIComponent(words) + '&url=' + encodeURIComponent(url), '_blank', 'noopener');
 }
@@ -638,18 +731,18 @@ async function boot() {
   if (store.get('pale') === '1') { $('optPale').checked = true; setPale(true); }
   tick(.016);
   await snd.prepare(p => { $('bar').style.transform = `scaleX(${p})`; });
-  loaded = true; $('start').disabled = $('pluck').disabled = false; $('startText').textContent = t.start;
+  loaded = true; $('start').disabled = $('pluck').disabled = $('daily').disabled = false; $('startText').textContent = t.start;
   requestAnimationFrame(n => { last = drawn = n; frame(n); });
 }
 // 自動で遊んで確かめるための窓口（tools/play.mjs）
 window.__pine = {
-  get s() { return { screen, left, chains, phi, mode: mode?.type, off: mode?.off, speed: mode?.speed, h: mode?.h, percent: percent(), skill, misses, phase, no, best, kind: kind.name, skin: groove.skin, k: countK(), vis: reveal?.vis, err: mode?.type === 'carve' ? pathError(mode.theta, mode.h, mode.eye, mode.f) * mode.f.sin : 0, weak: eyes.filter(e => e.weak).length, loose: eyes.filter(e => e.state === LOOSE).length, ratio: stage.ratio, busy: ropes.some(r => !r.done), bx: mode?.x, by: mode?.y }; },
+  get s() { return { screen, left, chains, phi, mode: mode?.type, off: mode?.off, speed: mode?.speed, h: mode?.h, percent: percent(), skill, misses, phase, no, best, score, time, combo, gold: gold?.ids, golds: [...golds], goldK: golds.k, daily, kind: kind.name, skin: groove.skin, k: countK(), vis: reveal?.vis, err: mode?.type === 'carve' ? pathError(mode.theta, mode.h, mode.eye, mode.f) * mode.f.sin : 0, weak: eyes.filter(e => e.weak).length, loose: eyes.filter(e => e.state === LOOSE).length, ratio: stage.ratio, busy: ropes.some(r => !r.done), bx: mode?.x, by: mode?.y }; },
   eyeAt: n => { const e = eyes[n], p = stage.toScreen(e.theta + phi, e.y); return { x: p.x, y: p.y, front: Math.cos(e.theta + phi), state: e.state, wx: Math.sin(e.theta + phi) }; },
   ahead: (dy) => { const m = mode, y = m.h + dy, th = m.eye.theta + along(m.f, m.eye.y, y); const p = stage.toScreen(th + phi, clamp(y, -HALF, HALF)); return { x: p.x, y: p.y }; },
   /** 全部はがした後の姿にして、終わりの場面へ進む（tools/look.mjs） */
   finishTest: k => { for (const e of eyes) e.state = PEELED; used = { [k]: left }; best = 19; left = 0; finale(); },
   turnTo: v => { phi = v; stir(); }, groove, get eyes() { return eyes; }, lineOf, get families() { return families; }, stir, tick,
   /** 番号の実を出す。skip なら、皮がむけた所から */
-  load: (n, skip = true, pluck = false) => { no = n; plucking = pluck; newFruit(skip); show('play'); }, setSkill: v => { skill = v; misses = 0; }, get gl() { return stage.renderer; },
+  load: (n, skip = true, pluck = false) => { no = n; plucking = pluck; daily = ''; newFruit(skip); show('play'); }, setSkill: v => { skill = v; misses = 0; }, get gl() { return stage.renderer; },
 };
 boot();

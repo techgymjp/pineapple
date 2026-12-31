@@ -68,6 +68,20 @@ export const CONFIG = {
   chainFast: 17,
   keepChains: 5,         // 台の上に残す鎖の数
 
+  // --- 点と目標 ---
+  eyePoints: 10,         // 鎖の1つ目の目の点。2つ目は2倍、3つ目は3倍…と上がる
+  justWidth: 0.45,       // 目の真ん中から、当たり幅のこの割合までを通ると「ぴったり」（点が2倍）
+  goldRounds: 5,         // 1個の実で、金の目が出る回数
+  goldPoints: 1000,      // 金の目を1本でつないだ点。続けて成功すると2倍、3倍…
+  cleanPoints: 3000,     // 取り残しがない時の点
+  fleshPoints: 50,       // 残った実1%ごとの点
+  parBase: 60,           // 目標タイム（秒）＝これ＋目の数×parEye。目を全部取って、これより早いほど点が増える
+  parEye: 1.2,
+  timePoints: 25,        // 目標タイムより1秒早いごとの点
+  goalFlesh: 80,         // 星の条件：残った実（1個ごとに1%ずつ上がる）
+  goalFleshMax: 86,
+  goalGold: 2,           // 星の条件：金の目をつないだ回数（4個ごとに1回ずつ増える）
+
   finalSpinSeconds: 5,
   openSeconds: 1.7,      // 側面が、真上から見た渦に開く時間
   countSeconds: 2.6,     // 渦の道を数える時間

@@ -141,9 +141,57 @@ const T3 = {
 "sw": ["Nyofoa kwa Mkono", "Kata majani na kitako, kisha menya kutoka juu hadi chini", "Nanasi la kunyofoa halihitaji kisu. Shika na uvute kipande kimoja kimoja", "Kata majani na kitako kwa upande", "Menya kutoka juu hadi chini", "Shika kipande kimoja, vuta", "Mnyororo mrefu zaidi", "Mizunguko: {n}", "Vipande vya nanasi nilivyonyofoa kwa mkono: {n}."],
 "ta": ["கையால் பிய்த்தல்", "இலைகளையும் அடியையும் வெட்டி, மேலிருந்து கீழாகத் தோலுரியுங்கள்", "கையால் பிய்க்கும் அன்னாசிக்குக் கத்தி வேண்டாம். ஒவ்வொரு துண்டாகப் பிடித்து இழுங்கள்", "இலைகளையும் அடியையும் குறுக்காக வெட்டுங்கள்", "மேலிருந்து கீழாகத் தோலுரியுங்கள்", "ஒரு துண்டைப் பிடித்து இழுங்கள்", "மிக நீளமான சங்கிலி", "சுழல் பாதைகள்: {n}", "கையால் பிய்த்த அன்னாசித் துண்டுகள்: {n}."],
 };
+// 点、金の目、今日の1個
+const KEYS4 = ['daily', 'score', 'gold', 'hGold', 's8', 'best', 'record'];
+const T4 = {
+"ja": ["今日の1個", "点", "金の目", "金の目を、1本の道でつなぐ", "金の目を全部、1本の鎖で取ると高得点。どの道でつながるかを読む", "自己ベスト", "自己ベスト更新！"],
+"en": ["Today’s Fruit", "Score", "Golden eyes", "Link the golden eyes with one path", "Take all the golden eyes in one chain for a big bonus. Work out which path links them", "Best", "New best!"],
+"es": ["La piña de hoy", "Puntos", "Ojos dorados", "Une los ojos dorados con un solo camino", "Saca todos los ojos dorados en una sola cadena para ganar muchos puntos. Descubre qué camino los une", "Récord", "¡Nuevo récord!"],
+"pt": ["Abacaxi do dia", "Pontos", "Olhos dourados", "Ligue os olhos dourados com um só caminho", "Tire todos os olhos dourados em uma só corrente para ganhar muitos pontos. Descubra qual caminho os liga", "Recorde", "Novo recorde!"],
+"de": ["Ananas des Tages", "Punkte", "Goldene Augen", "Verbinde die goldenen Augen mit einem Weg", "Löse alle goldenen Augen in einer Kette für viele Punkte. Finde den Weg, der sie verbindet", "Rekord", "Neuer Rekord!"],
+"fr": ["L’ananas du jour", "Points", "Yeux dorés", "Reliez les yeux dorés par un seul chemin", "Retirez tous les yeux dorés en une seule chaîne pour un gros bonus. Trouvez le chemin qui les relie", "Record", "Nouveau record !"],
+"it": ["L’ananas di oggi", "Punti", "Occhi dorati", "Unisci gli occhi dorati con un solo percorso", "Togli tutti gli occhi dorati in una sola catena per molti punti. Scopri quale percorso li unisce", "Record", "Nuovo record!"],
+"ko": ["오늘의 파인애플", "점수", "황금 눈", "황금 눈을 한 길로 이으세요", "황금 눈을 한 사슬로 모두 떼면 높은 점수를 얻어요. 어느 길로 이어지는지 찾아요", "최고 기록", "최고 기록 경신!"],
+"zh-Hant": ["今日鳳梨", "分數", "金色鳳梨眼", "用一條路連起金色鳳梨眼", "用一串取下所有金色鳳梨眼就能得高分。找出連起它們的路", "最佳紀錄", "刷新紀錄！"],
+"id": ["Nanas Hari Ini", "Skor", "Mata emas", "Hubungkan mata emas dengan satu jalur", "Ambil semua mata emas dalam satu rantai untuk skor besar. Temukan jalur yang menghubungkannya", "Terbaik", "Rekor baru!"],
+"ru": ["Ананас дня", "Очки", "Золотые глазки", "Соедините золотые глазки одной дорожкой", "Снимите все золотые глазки одной цепочкой и получите много очков. Найдите дорожку, которая их соединяет", "Рекорд", "Новый рекорд!"],
+"vi": ["Quả dứa hôm nay", "Điểm", "Mắt vàng", "Nối các mắt vàng bằng một đường", "Lấy hết mắt vàng trong một chuỗi để được nhiều điểm. Hãy tìm đường nối chúng", "Kỷ lục", "Kỷ lục mới!"],
+"tr": ["Günün Ananası", "Puan", "Altın gözler", "Altın gözleri tek yolla birleştir", "Tüm altın gözleri tek zincirde çıkar, çok puan kazan. Onları birleştiren yolu bul", "Rekor", "Yeni rekor!"],
+"th": ["สับปะรดวันนี้", "คะแนน", "ตาทอง", "เชื่อมตาทองด้วยเส้นทางเดียว", "ดึงตาทองทั้งหมดออกในสายเดียวเพื่อรับคะแนนสูง หาเส้นทางที่เชื่อมตาทองให้เจอ", "สถิติสูงสุด", "สถิติใหม่!"],
+"ar": ["أناناسة اليوم", "النقاط", "العيون الذهبية", "صِل العيون الذهبية بمسار واحد", "انزع كل العيون الذهبية في سلسلة واحدة لتكسب نقاطًا كثيرة. اكتشف المسار الذي يصل بينها", "الأفضل", "رقم قياسي جديد!"],
+"hi": ["आज का अनानास", "अंक", "सुनहरी आँखें", "सुनहरी आँखों को एक ही रास्ते से जोड़ें", "सारी सुनहरी आँखें एक ही कड़ी में निकालें और ज़्यादा अंक पाएँ। उन्हें जोड़ने वाला रास्ता खोजें", "सर्वश्रेष्ठ", "नया रिकॉर्ड!"],
+"bn": ["আজকের আনারস", "পয়েন্ট", "সোনালি চোখ", "সোনালি চোখগুলো এক পথে জুড়ুন", "সব সোনালি চোখ এক শিকলে তুললে অনেক পয়েন্ট। কোন পথে সেগুলো জোড়ে, খুঁজে বের করুন", "সেরা", "নতুন রেকর্ড!"],
+"ur": ["آج کا انناس", "پوائنٹس", "سنہری آنکھیں", "سنہری آنکھوں کو ایک ہی راستے سے جوڑیں", "تمام سنہری آنکھیں ایک ہی زنجیر میں نکالیں اور زیادہ پوائنٹس پائیں۔ انہیں جوڑنے والا راستہ ڈھونڈیں", "بہترین", "نیا ریکارڈ!"],
+"sw": ["Nanasi la Leo", "Alama", "Macho ya dhahabu", "Unganisha macho ya dhahabu kwa njia moja", "Toa macho yote ya dhahabu kwa mnyororo mmoja upate alama nyingi. Tafuta njia inayoyaunganisha", "Rekodi", "Rekodi mpya!"],
+"ta": ["இன்றைய அன்னாசி", "புள்ளிகள்", "தங்கக் கண்கள்", "தங்கக் கண்களை ஒரே பாதையில் இணையுங்கள்", "எல்லாத் தங்கக் கண்களையும் ஒரே சங்கிலியில் எடுத்தால் அதிகப் புள்ளிகள். அவற்றை இணைக்கும் பாதையைக் கண்டுபிடியுங்கள்", "சிறந்தது", "புதிய சாதனை!"],
+};
+// タイム
+const KEYS5 = ['time', 's9'];
+const T5 = {
+"ja": ["タイム", "目を全部取ると、早いほど点が増える。急ぎすぎると、溝が浅くなって鎖が切れやすい"],
+"en": ["Time", "Clear every eye and a faster time adds more points. Rush too much and the grooves get shallow, so chains snap"],
+"es": ["Tiempo", "Si quitas todos los ojos, cuanto más rápido, más puntos. Con demasiada prisa los surcos quedan poco profundos y las cadenas se rompen"],
+"pt": ["Tempo", "Se tirar todos os olhos, quanto mais rápido, mais pontos. Com pressa demais os sulcos ficam rasos e as correntes se partem"],
+"de": ["Zeit", "Sind alle Augen weg, bringt eine schnellere Zeit mehr Punkte. Bei zu viel Eile werden die Rillen flach und die Ketten reißen"],
+"fr": ["Temps", "Si tous les yeux sont retirés, plus vous êtes rapide, plus vous gagnez de points. Trop de hâte : les sillons sont peu profonds et les chaînes cassent"],
+"it": ["Tempo", "Se togli tutti gli occhi, più sei veloce, più punti ottieni. Con troppa fretta i solchi sono poco profondi e le catene si spezzano"],
+"ko": ["시간", "눈을 모두 떼면 빠를수록 점수가 올라가요. 너무 서두르면 홈이 얕아져 사슬이 끊어지기 쉬워요"],
+"zh-Hant": ["時間", "取下所有鳳梨眼後，越快分數越高。太急的話溝會變淺，整串容易斷"],
+"id": ["Waktu", "Jika semua mata terambil, makin cepat makin banyak skor. Terlalu buru-buru membuat alur dangkal dan rantai mudah putus"],
+"ru": ["Время", "Если сняты все глазки, чем быстрее, тем больше очков. При спешке бороздки мелкие, и цепочки рвутся"],
+"vi": ["Thời gian", "Khi lấy hết mắt, càng nhanh càng nhiều điểm. Vội quá thì rãnh nông và chuỗi dễ đứt"],
+"tr": ["Süre", "Tüm gözleri çıkarırsan, ne kadar hızlıysan o kadar çok puan. Fazla acele edersen oluklar sığ kalır, zincir kopar"],
+"th": ["เวลา", "ถ้าเอาตาออกครบ ยิ่งเร็วยิ่งได้คะแนนมาก แต่ถ้ารีบเกินไปร่องจะตื้นและสายจะขาดง่าย"],
+"ar": ["الوقت", "إذا نزعت كل العيون، فكلما كنت أسرع زادت نقاطك. العجلة الزائدة تجعل الأخاديد ضحلة فتنقطع السلاسل"],
+"hi": ["समय", "सारी आँखें निकालने पर, जितनी जल्दी उतने ज़्यादा अंक। बहुत जल्दी करने पर नाली उथली रहती है और कड़ी टूट जाती है"],
+"bn": ["সময়", "সব চোখ তুললে, যত দ্রুত তত বেশি পয়েন্ট। খুব তাড়াহুড়ো করলে খাঁজ অগভীর হয়, শিকল ছিঁড়ে যায়"],
+"ur": ["وقت", "تمام آنکھیں نکالنے پر، جتنی جلدی اتنے زیادہ پوائنٹس۔ بہت جلدی کرنے سے نالی کم گہری رہتی ہے اور زنجیر ٹوٹ جاتی ہے"],
+"sw": ["Muda", "Ukitoa macho yote, ukiwa haraka zaidi unapata alama zaidi. Ukiharakisha mno mifereji huwa mifupi na mnyororo hukatika"],
+"ta": ["நேரம்", "எல்லாக் கண்களையும் எடுத்தால், வேகத்துக்கு ஏற்ப அதிகப் புள்ளிகள். மிகவும் அவசரப்பட்டால் பள்ளம் ஆழமில்லாமல் சங்கிலி அறுந்துவிடும்"],
+};
 export const text = Object.fromEntries(Object.entries(T).map(([l, a]) => {
   if (a.length !== KEYS.length) throw new Error(`${l}: ${a.length} / ${KEYS.length}`);
-  return [l, Object.fromEntries([...a.map((v, i) => [KEYS[i], v]), ...T2[l].map((v, i) => [KEYS2[i], v]), ...T3[l].map((v, i) => [KEYS3[i], v])])];
+  return [l, Object.fromEntries([...a.map((v, i) => [KEYS[i], v]), ...T2[l].map((v, i) => [KEYS2[i], v]), ...T3[l].map((v, i) => [KEYS3[i], v]), ...T4[l].map((v, i) => [KEYS4[i], v]), ...T5[l].map((v, i) => [KEYS5[i], v])])];
 }));
 export const pageTitle = l => ({ ja: 'パイナップルの皮むき：らせんカットゲーム', en: 'Pineapple Peeling Game: Spiral', id: 'Game Kupas Nanas: Spiral' })[l] || text[l].title;
 /** 端末の言語から選ぶ。対応がなければ英語 */
