@@ -189,9 +189,33 @@ const T5 = {
 "sw": ["Muda", "Ukitoa macho yote, ukiwa haraka zaidi unapata alama zaidi. Ukiharakisha mno mifereji huwa mifupi na mnyororo hukatika"],
 "ta": ["நேரம்", "எல்லாக் கண்களையும் எடுத்தால், வேகத்துக்கு ஏற்ப அதிகப் புள்ளிகள். மிகவும் அவசரப்பட்டால் பள்ளம் ஆழமில்லாமல் சங்கிலி அறுந்துவிடும்"],
 };
+// アプリだけの文言
+const KEYS6 = ['redoAd', 'redo', 'adSet', 'privacy'];
+const T6 = {
+"ja": ["広告を見て、金の目をやり直す", "やり直し", "広告の設定", "プライバシーポリシー"],
+"en": ["Watch an ad to retry the golden eyes", "Retries", "Ad settings", "Privacy policy"],
+"es": ["Ver un anuncio y reintentar los ojos dorados", "Reintentos", "Ajustes de anuncios", "Política de privacidad"],
+"pt": ["Ver um anúncio e tentar de novo os olhos dourados", "Tentativas extras", "Configurações de anúncios", "Política de privacidade"],
+"de": ["Werbung ansehen und goldene Augen wiederholen", "Wiederholungen", "Werbeeinstellungen", "Datenschutz"],
+"fr": ["Voir une pub et retenter les yeux dorés", "Nouveaux essais", "Paramètres des pubs", "Confidentialité"],
+"it": ["Guarda un annuncio e riprova gli occhi dorati", "Nuovi tentativi", "Impostazioni annunci", "Informativa sulla privacy"],
+"ko": ["광고 보고 황금 눈 다시 도전", "다시 도전", "광고 설정", "개인정보처리방침"],
+"zh-Hant": ["看廣告，重試金色鳳梨眼", "重試", "廣告設定", "隱私權政策"],
+"id": ["Tonton iklan, ulangi mata emas", "Ulang", "Setelan iklan", "Kebijakan privasi"],
+"ru": ["Посмотреть рекламу и повторить золотые глазки", "Повторы", "Настройки рекламы", "Конфиденциальность"],
+"vi": ["Xem quảng cáo để thử lại mắt vàng", "Số lần thử lại", "Cài đặt quảng cáo", "Chính sách quyền riêng tư"],
+"tr": ["Reklam izle, altın gözleri yeniden dene", "Yeniden deneme", "Reklam ayarları", "Gizlilik politikası"],
+"th": ["ดูโฆษณาแล้วลองตาทองอีกครั้ง", "ลองใหม่", "ตั้งค่าโฆษณา", "นโยบายความเป็นส่วนตัว"],
+"ar": ["شاهد إعلانًا لإعادة محاولة العيون الذهبية", "الإعادات", "إعدادات الإعلانات", "سياسة الخصوصية"],
+"hi": ["विज्ञापन देखकर सुनहरी आँखें दोबारा आज़माएँ", "दोबारा कोशिश", "विज्ञापन सेटिंग", "गोपनीयता नीति"],
+"bn": ["বিজ্ঞাপন দেখে সোনালি চোখ আবার চেষ্টা করুন", "আবার চেষ্টা", "বিজ্ঞাপন সেটিংস", "গোপনীয়তা নীতি"],
+"ur": ["اشتہار دیکھ کر سنہری آنکھیں دوبارہ آزمائیں", "دوبارہ کوشش", "اشتہار کی ترتیبات", "رازداری کی پالیسی"],
+"sw": ["Tazama tangazo, jaribu tena macho ya dhahabu", "Marudio", "Mipangilio ya matangazo", "Sera ya faragha"],
+"ta": ["விளம்பரம் பார்த்து தங்கக் கண்களை மீண்டும் முயலுங்கள்", "மறுமுயற்சி", "விளம்பர அமைப்புகள்", "தனியுரிமைக் கொள்கை"],
+};
 export const text = Object.fromEntries(Object.entries(T).map(([l, a]) => {
   if (a.length !== KEYS.length) throw new Error(`${l}: ${a.length} / ${KEYS.length}`);
-  return [l, Object.fromEntries([...a.map((v, i) => [KEYS[i], v]), ...T2[l].map((v, i) => [KEYS2[i], v]), ...T3[l].map((v, i) => [KEYS3[i], v]), ...T4[l].map((v, i) => [KEYS4[i], v]), ...T5[l].map((v, i) => [KEYS5[i], v])])];
+  return [l, Object.fromEntries([...a.map((v, i) => [KEYS[i], v]), ...T2[l].map((v, i) => [KEYS2[i], v]), ...T3[l].map((v, i) => [KEYS3[i], v]), ...T4[l].map((v, i) => [KEYS4[i], v]), ...T5[l].map((v, i) => [KEYS5[i], v]), ...T6[l].map((v, i) => [KEYS6[i], v])])];
 }));
 export const pageTitle = l => ({ ja: 'パイナップルの皮むき：らせんカットゲーム', en: 'Pineapple Peeling Game: Spiral', id: 'Game Kupas Nanas: Spiral' })[l] || text[l].title;
 /** 端末の言語から選ぶ。対応がなければ英語 */

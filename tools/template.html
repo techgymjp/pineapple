@@ -50,6 +50,7 @@
   </div>
 </div>
 <p id="hint" role="status"></p>
+<button id="redo" class="main" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span data-t="redoAd"></span></button>
 <p id="count" role="status"></p>
 <div id="pops" aria-hidden="true"></div>
 
@@ -80,6 +81,7 @@
   <label><span data-t="lang"></span><select id="optLang"></select></label>
   <div class="row"><button id="restart" class="plain" data-t="restart"></button><button id="home" class="plain" data-t="home"></button></div>
   <button class="main close" data-t="close"></button>
+  <p id="appInfo" hidden><a id="privacy" target="_blank" data-t="privacy"></a><button id="adSet" data-t="adSet" hidden></button><span id="version"></span></p>
 </dialog>
 <div id="toast" role="status"></div>
 <script type="module" src="src/main.js"></script>

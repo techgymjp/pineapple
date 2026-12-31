@@ -29,7 +29,7 @@ const stroke = frames => p.evaluate(frames => {
 await stroke(6); s = await S(); console.log('速すぎ', s.weak, s.loose); assert.ok(s.weak > 0);
 await stroke(110); s = await S(); const again = await p.evaluate(() => __pine.lineOf(18, 21).filter(n => __pine.eyes[n].weak).length); console.log('ゆっくり彫り直す', again, s.loose); assert.equal(again, 0); // なぞり直した道に、浅い目が残らない
 // 4 実の外をなぞると回る
-const before = s.phi; await p.mouse.move(60, 640); await p.mouse.down(); await p.mouse.move(200, 640, { steps: 6 }); await wait(100); await p.mouse.up(); s = await S(); assert.ok(s.phi - before > .3); console.log('回る OK');
+await wait(1500); const before = (await S()).phi; await p.mouse.move(60, 640); await p.mouse.down(); await p.mouse.move(200, 640, { steps: 6 }); await wait(100); await p.mouse.up(); s = await S(); assert.ok(s.phi - before > .3); console.log('回る OK');
 // 5 薄い色、終わり、シェア
 await p.click('#gear'); await p.check('#optPale'); await p.click('#setBox .close'); await wait(300); if (process.argv[2]) await p.screenshot({ path: process.argv[2] + '/pale.png' });
 await p.evaluate(() => import('./src/config.js').then(m => { m.CONFIG.finalSpinSeconds = 1; m.CONFIG.openSeconds = m.CONFIG.countSeconds = .4; })); await p.click('#done'); await p.waitForSelector('#result:not([hidden])', { timeout: 30000 }); console.log(await p.innerText('#message'));

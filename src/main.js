@@ -5,6 +5,7 @@ import { TAU, HALF, wrap, radiusAt, eyes as LAYOUT, families, kind, G, setFruit,
 import { Groove, LITE } from './groove.js';
 import { createStage, FLOOR, CAP, discAt } from './scene.js';
 import * as snd from './sound.js';
+import { ads, native, plugin } from './ads.js';
 import { LANGS, RTL, text, pick, pageTitle } from './i18n.js';
 
 const $ = id => document.getElementById(id);
@@ -39,6 +40,7 @@ let guideMode = 'auto', skill = 0, misses = 0, reads = 0; // 光る道の出し�
 let phase = 'carve', no = 0, plucking = false, best = 0, used = {}, caps = [], lift = 0, open = 0, tilt = 0, chips = [], pickNo = 0;
 // 点と目標。gold=今の金の目（番号の組）、golds=これまでの成否
 let daily = '', time = 0, timing = false, score = 0, combo = 0, gold = null, golds = [], rng = Math.random, goal = null, shownScore = 0;
+let snap = null, undo = null, redos = 0, goldWait = 0, redoWait = 0; // 金の目のやり直し（アプリだけ）
 let reveal = null, fade = 0, final = null, clock = 0, awake = 0, pale = false;
 const stir = (s = .5) => { awake = Math.max(awake, clock + s); };
 const fmt = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
@@ -72,14 +74,37 @@ function nextGold() {
   // つながりが見えすぎないように、1つおきに置く。ただし正面から見える範囲に収める
   const gap = run.length >= goal.size * 2 && Math.abs(families.find(f => f.k === k(run)).dTheta) * goal.size * 2 < 2 ? 2 : 1, span = (goal.size - 1) * gap, at = Math.floor(rng() * (run.length - span));
   golds.k = k(run); gold = { ids: Array.from({ length: goal.size }, (_, i) => run[at + i * gap]), at: clock };
-  const mid = eyes[gold.ids[gold.ids.length >> 1]]; phiTo = phi + wrap(-mid.theta - phi); snd.play('reveal'); refresh(); stir(1);
+  const mid = eyes[gold.ids[gold.ids.length >> 1]]; if (!ptr) phiTo = phi + wrap(-mid.theta - phi); snd.play('reveal'); // 指で回している時は、じゃましない
+  refresh(); stir(1);
+  if (ads.available) snap = keep();
 }
+/** 金の目が出た時の様子を、まるごと取っておく */
+const keep = () => ({ depth: groove.depth.slice(), rind: groove.rind.slice(), removed: groove.removed, skin: groove.skin, score, combo, golds: [...golds], k: golds.k, ids: gold.ids, left, chains, best, used: { ...used }, time, misses, phi: phiTo ?? phi, ropes: [...ropes],
+  eyes: eyes.map(e => ({ state: e.state, fam: e.fam, weak: e.weak, minD: e.minD, near: e.near, just: e.just, bornAt: e.bornAt, linkAt: e.linkAt, old: e.old, above: e.above?.n, below: e.below?.n })) });
+/** 取っておいた様子に戻す。同じ金の目に、もう一度いどめる */
+function restore(s) {
+  clearTimeout(goldWait); ptr = mode = reveal = ropeNow = null; spin = 0;
+  groove.depth.set(s.depth); groove.rind.set(s.rind); groove.removed = s.removed; groove.skin = s.skin; groove.all();
+  ({ score, combo, left, chains, best, time, misses } = s); used = { ...s.used }; ropes = [...s.ropes]; golds = [...s.golds]; golds.k = s.k;
+  s.eyes.forEach((q, n) => Object.assign(eyes[n], q, { above: eyes[q.above] ?? null, below: eyes[q.below] ?? null }));
+  gold = { ids: s.ids, at: clock }; snap = s; phiTo = phi + wrap(s.phi - phi); snd.play('reveal'); refresh(); stir(2);
+}
+function hideRedo() { clearTimeout(redoWait); undo = null; $('redo').hidden = true; }
+function offerRedo() {
+  hideRedo(); if (!snap || redos >= C.redoMax || !ads.canReward) return; undo = snap;
+  redoWait = setTimeout(() => { if (screen !== 'play' || final || !ads.canReward) return hideRedo(); $('redo').hidden = false; redoWait = setTimeout(hideRedo, C.redoShow * 1000); }, C.redoWait * 1000);
+}
+async function redo() {
+  const s = undo, no1 = no; hideRedo(); if (!s) return;
+  if (await ads.reward() && screen === 'play' && !final && no === no1) { restore(s); redos++; }
+}
+
 /** 鎖が取れた時に、金の目がそろっていたかを見る */
 function judgeGold(r) {
   if (gold) {
     const got = gold.ids.filter(n => r.ids.some(e => e.n === n)).length, gone = gold.ids.some(n => eyes[n].state === PEELED);
-    if (got === gold.ids.length) { golds.push(true); let run = 0; for (let i = golds.length - 1; i >= 0 && golds[i]; i--) run++; addScore(C.goldPoints * run, r.head, true); snd.play('gold'); buzz(40); drip(r.head, 12, 1); setTimeout(() => gold && !final && nextGold(), 700); return true; }
-    if (gone) { golds.push(false); nextGold(); return true; }
+    if (got === gold.ids.length) { golds.push(true); let run = 0; for (let i = golds.length - 1; i >= 0 && golds[i]; i--) run++; addScore(C.goldPoints * run, r.head, true); snd.play('gold'); buzz(40); drip(r.head, 12, 1); hideRedo(); goldWait = setTimeout(() => gold && !final && nextGold(), 700); return true; }
+    if (gone) { golds.push(false); offerRedo(); nextGold(); return true; }
     return false;
   }
   if (!golds.length && phase === 'carve') { nextGold(); return true; }
@@ -88,7 +113,7 @@ function judgeGold(r) {
 const clockText = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 /** 最初に触れた時から、最後の1つを取るまで。設定や遊び方を開いている間は止まる */
 function countTime(dt) {
-  if (!timing || final || screen !== 'play' || document.querySelector('dialog[open]')) return;
+  if (!timing || final || ads.showing || screen !== 'play' || document.querySelector('dialog[open]')) return;
   time += Math.min(dt, 1); const s = clockText(time); if ($('time').textContent !== s) $('time').textContent = s;
 }
 function addScore(n, at, big) {
@@ -105,6 +130,7 @@ function newFruit(skip = false) {
   const day = daily ? [...daily].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261) : 0; rng = daily ? seeded(day) : Math.random;
   const id = plucking ? 'pluck' + (no % 2 ? '-m' : '') : C.order[daily ? Math.floor(rng() * C.order.length) : no < C.order.length ? no : 1 + (no - 1) % (C.order.length - 1)], [name, m] = id.split('-');
   const twist = daily ? rng() : .3; setFruit(name, !!m, twist); if (stage) stage.setFruit(id + twist);
+  snap = undo = null; redos = 0; clearTimeout(goldWait); hideRedo();
   time = 0; timing = false; $('time').textContent = '';
   score = shownScore = combo = 0; gold = null; golds = []; goal = goalNow();
   eyes = LAYOUT.map(e => ({ ...e, pos: V3 && new V3(), prev: V3 && new V3(), up: V3 && new V3() }));
@@ -137,7 +163,8 @@ function refresh() {
   }
   if ($('hint').textContent !== h) $('hint').textContent = h;
 }
-function show(s) { screen = s; document.body.dataset.screen = s; $('result').hidden = s !== 'result'; refresh(); stir(1); }
+const banner = () => ads.banner(screen === 'title' || screen === 'result' || !!document.querySelector('dialog[open]'));
+function show(s) { screen = s; document.body.dataset.screen = s; $('result').hidden = s !== 'result'; if (s !== 'play') hideRedo(); banner(); refresh(); stir(1); }
 
 // ================================================================ 目のつながり
 const lineReady = e => lineOf(e.n, e.fam.k).every(n => eyes[n].state === PEELED || (eyes[n].state === LOOSE && !eyes[n].weak));
@@ -541,7 +568,7 @@ function result(n) {
   }
   // タイムの自己ベストは、目を全部取った時だけ、実の種類ごとに残す
   const tk = 'time.' + kind.name, was = +store.get(tk) || 0, sec = Math.floor(time), faster = !n && (!was || sec < was); if (faster) store.set(tk, sec);
-  $('rTime').textContent = `${t.time} ${clockText(time)}` + (faster && was ? `  ${t.record}` : was ? `  (${t.best} ${clockText(was)})` : '');
+  $('rTime').textContent = `${t.time} ${clockText(time)}` + (faster && was ? `  ${t.record}` : was ? `  (${t.best} ${clockText(was)})` : '') + (redos ? `  ${t.redo} ${redos}` : '');
   show('result');
 }
 const percent = () => Math.round(groove.remaining * 100);
@@ -678,28 +705,32 @@ function tick(dt, real = dt) {
 
 // ================================================================ ボタン
 function toast(s) { const e = $('toast'); e.textContent = s; e.classList.add('on'); setTimeout(() => e.classList.remove('on'), 1600); }
-function openBox(id) { $(id).showModal(); $(id).scrollTop = 0; } // 長い時も、上から読めるように
+function openBox(id) { $(id).returnValue = ''; $(id).showModal(); $(id).scrollTop = 0; banner(); } // 長い時も、上から読めるように
 function wire() {
   const cv = $('stage');
   cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', move);
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('contextmenu', e => e.preventDefault());
   let sized; addEventListener('resize', () => { clearTimeout(sized); sized = setTimeout(() => { stage.resize(); stir(); }, 120); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) snd.hush(); else { snd.wake(); stir(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { snd.hush(); if (native && !ads.showing && screen === 'play' && !document.querySelector('dialog[open]')) openBox('setBox'); } else if (!ads.showing) { snd.wake(); stir(); } });
   const turn = d => { if (screen === 'play' && !ptr) { phiTo = (phiTo ?? phi) + d; stir(); } };
   addEventListener('wheel', e => { if (!document.querySelector('dialog[open]')) turn(-(e.deltaY || e.deltaX) * .0025); }, { passive: true });
   addEventListener('keydown', e => { if (document.querySelector('dialog[open]')) return; if (e.key === 'ArrowLeft') turn(-.4); if (e.key === 'ArrowRight') turn(.4); });
   document.querySelectorAll('.close').forEach(b => b.onclick = () => b.closest('dialog').close());
   document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
-  const begin = (v, day = '') => { snd.wake(); $('setBox').close(); plucking = v; daily = day; newFruit(); show('play'); };
+  // 設定を閉じて遊びに戻る時（始めからむく・題名へ、の時は、そちらで広告を出す）
+  document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () => { banner(); if (d.id === 'setBox' && screen === 'play' && d.returnValue !== 'go') ads.between(stir); }));
+  const leave = f => { snd.wake(); $('setBox').close('go'); ads.between(f); };
+  const begin = (v, day = '') => leave(() => { plucking = v; daily = day; newFruit(); show('play'); });
   $('daily').onclick = () => begin(false, today()); $('retry').onclick = () => begin(plucking, daily);
   $('start').onclick = () => begin(false); $('pluck').onclick = () => begin(true);
   $('how').onclick = () => openBox('howBox');
   $('langOpen').onclick = $('gear').onclick = () => { document.querySelector('#setBox .row').hidden = screen === 'title'; openBox('setBox'); };
   $('done').onclick = () => { snd.wake(); if (!final && !ropes.some(r => !r.done)) finale(); };
   $('restart').onclick = () => begin(plucking, daily);
-  $('again').onclick = () => { if (!daily) { no++; store.set('no', no); } begin(plucking); }; // 次の実は、大きさや形、巻く向きが変わる
-  $('home').onclick = () => { $('setBox').close(); plucking = false; daily = ''; newFruit(true); show('title'); total(); };
+  $('again').onclick = () => { if (ads.showing) return; if (!daily) { no++; store.set('no', no); } begin(plucking); }; // 次の実は、大きさや形、巻く向きが変わる
+  $('home').onclick = () => leave(() => { plucking = false; daily = ''; newFruit(true); show('title'); total(); });
+  $('redo').onclick = redo; if (native) wireApp(); banner();
   total();
   $('optSound').onchange = e => { snd.setSound(e.target.checked); store.set('sound', +e.target.checked); };
   $('optPale').onchange = e => { setPale(e.target.checked); store.set('pale', +pale); };
@@ -707,12 +738,23 @@ function wire() {
   $('optLang').onchange = e => { store.set('lang', e.target.value); setLang(e.target.value); };
   $('share').onclick = share;
 }
+/** スマホアプリだけ：戻るボタン、版の番号、プライバシーポリシー */
+function wireApp() {
+  $('appInfo').hidden = false; $('version').textContent = globalThis.APP_VERSION || ''; $('adSet').onclick = () => ads.openPrivacy();
+  $('langOpen').addEventListener('click', appInfo); $('gear').addEventListener('click', appInfo);
+  plugin('App')?.addListener('backButton', () => {
+    if (ads.showing) return; const d = document.querySelector('dialog[open]');
+    if (d) d.close(); else if (screen === 'play') $('gear').click(); else if (screen !== 'final') plugin('App').exitApp();
+  });
+}
+function appInfo() { $('privacy').href = 'https://techgym.jp/privacy-policy' + (lang === 'ja' ? '/' : '-en/'); $('adSet').hidden = !ads.privacy; }
 /** 題名の下に、集めた星の数を出す */
 function total() { let n = 0; for (let i = 0; i <= no; i++) n += +store.get('star.' + i) || 0; $('stars').textContent = n ? '★ ' + n : ''; }
 function setPale(v) { pale = v; stage.setPale(v); stir(); }
 async function share() {
   const url = 'https://techgymjp.github.io/pineapple/' + (lang === 'ja' ? '' : lang + '/');
-  const words = (kind.pluck ? fmt(t.sharePluck, { n: eyes.length - left }) : (daily ? `${t.daily} ${daily}\n` : '') + `${'★'.repeat(lastStars)}${'☆'.repeat(3 - lastStars)} ${t.score}: ${score}  ${t.time}: ${clockText(time)}\n` + fmt(t.shareText, { p: percent(), n: left }) + (best ? ` ${t.chain}: ${best}` : '')) + ' #techgym';
+  const words = (kind.pluck ? fmt(t.sharePluck, { n: eyes.length - left }) : (daily ? `${t.daily} ${daily}\n` : '') + `${'★'.repeat(lastStars)}${'☆'.repeat(3 - lastStars)} ${t.score}: ${score}  ${t.time}: ${clockText(time)}${redos ? `  ${t.redo}: ${redos}` : ''}\n` + fmt(t.shareText, { p: percent(), n: left }) + (best ? ` ${t.chain}: ${best}` : '')) + ' #techgym';
+  const S = plugin('Share'); if (S) { try { await S.share({ text: words, url }); } catch {} return; }
   if (LITE && navigator.share) { try { await navigator.share({ text: words, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   window.open('https://x.com/intent/post?text=' + encodeURIComponent(words) + '&url=' + encodeURIComponent(url), '_blank', 'noopener');
 }
@@ -734,6 +776,7 @@ async function boot() {
   loaded = true; $('start').disabled = $('pluck').disabled = $('daily').disabled = false; $('startText').textContent = t.start;
   requestAnimationFrame(n => { last = drawn = n; frame(n); });
 }
+// @web-only-start（アプリには入れない）
 // 自動で遊んで確かめるための窓口（tools/play.mjs）
 window.__pine = {
   get s() { return { screen, left, chains, phi, mode: mode?.type, off: mode?.off, speed: mode?.speed, h: mode?.h, percent: percent(), skill, misses, phase, no, best, score, time, combo, gold: gold?.ids, golds: [...golds], goldK: golds.k, daily, kind: kind.name, skin: groove.skin, k: countK(), vis: reveal?.vis, err: mode?.type === 'carve' ? pathError(mode.theta, mode.h, mode.eye, mode.f) * mode.f.sin : 0, weak: eyes.filter(e => e.weak).length, loose: eyes.filter(e => e.state === LOOSE).length, ratio: stage.ratio, busy: ropes.some(r => !r.done), bx: mode?.x, by: mode?.y }; },
@@ -743,6 +786,8 @@ window.__pine = {
   finishTest: k => { for (const e of eyes) e.state = PEELED; used = { [k]: left }; best = 19; left = 0; finale(); },
   turnTo: v => { phi = v; stir(); }, groove, get eyes() { return eyes; }, lineOf, get families() { return families; }, stir, tick,
   /** 番号の実を出す。skip なら、皮がむけた所から */
+  ads, get redos() { return redos; },
   load: (n, skip = true, pluck = false) => { no = n; plucking = pluck; daily = ''; newFruit(skip); show('play'); }, setSkill: v => { skill = v; misses = 0; }, get gl() { return stage.renderer; },
 };
+// @web-only-end
 boot();
