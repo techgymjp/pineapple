@@ -22,6 +22,8 @@ export function setFruit(name, left = false, seed = .3) {
   const s = kind.scale; G = { s };
   for (const k of ['grooveHalfWidth', 'grooveDepth', 'hitWidth', 'weakWidth', 'pickRadius']) G[k] = C[k] * s;
 }
+/** 実の上下の外まで続けて数えた時の、目の位置（皮の模様を、葉のつけ根や底とつなげるため） */
+export const virtualEye = n => { const y = (n - (eyes.length - 1) / 2) * kind.rise * TAU; return { n, theta: wrap(n * hand * C.turnDeg * Math.PI / 180 + warp(y)), y }; };
 /** いびつな実では、高さによって目の列が横へずれる */
 export const warp = y => bend[0] * Math.sin(bend[1] * y + bend[2]);
 export const warpParams = () => bend;

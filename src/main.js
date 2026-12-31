@@ -510,7 +510,7 @@ function pose(dt) {
       vx.crossVectors(vz, e.up).normalize(); vz.crossVectors(e.up, vx);
       s = (1 - .12 * Math.abs(e.y / HALF) ** 4) * (1 - open + open * discAt(e.y));
     } else {
-      vx.set(0, .5, 1).sub(e.up).multiplyScalar(Math.min(1, dt * 3)); e.up.add(vx).normalize();
+      (kind.pluck ? vx.set(Math.cos(e.n * 2.4) * .95, .42, Math.sin(e.n * 2.4) * .35 - .1) : vx.set(0, .5, 1)).sub(e.up).multiplyScalar(Math.min(1, dt * 3)); e.up.add(vx).normalize();
       vz.set(1, 0, 0).addScaledVector(e.up, -e.up.x).normalize(); vx.crossVectors(vz, e.up);
     }
     // 古い鎖は小さくなって消える（台の上が埋まらないように）
@@ -526,7 +526,10 @@ function pose(dt) {
     if (hidden) mat.makeScale(zero, zero, zero);
     eyeMesh.setMatrixAt(e.n, mat);
     const thorn = hidden && e.state === ROOTED && !(mode?.type === 'pick' && mode.eye === e);
-    if (thorn) { vn.copy(e.up).multiplyScalar(.5); vn.y -= .55; vn.normalize(); vx.crossVectors(vn, vz).normalize(); const q = Math.min(1, .7 + G.s * .3) * s; mat.makeBasis(vx, vn, tmp.crossVectors(vx, vn)).scale(tmp2.setScalar(q)); mat.setPosition(tmp.copy(e.pos).addScaledVector(e.up, .075 * s)); } else mat.makeScale(zero, zero, zero);
+    if (thorn) { // 上を向いた苞の先。1つずつ少し傾ける
+      vn.crossVectors(e.up, vz); const k = ((e.n * .618) % 1 - .5) * .5; tmp.copy(vz).addScaledVector(vn, k).normalize(); vn.crossVectors(e.up, tmp);
+      mat.makeBasis(tmp, vn, e.up).scale(tmp2.setScalar(s * G.s * (.85 + .3 * ((e.n * .414) % 1)))); mat.setPosition(tmp.copy(e.pos).addScaledVector(e.up, .068 * s));
+    } else mat.makeScale(zero, zero, zero);
     stage.bractMesh.setMatrixAt(e.n, mat);
     if (e.state === ROOTED || kind.pluck) mat.makeScale(zero, zero, zero); else mat.copy(turned); plugMesh.setMatrixAt(e.n, mat);
     // 台に落ちる影。高いほど、うすく広く

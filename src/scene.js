@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { CONFIG as C } from './config.js';
 import { TAU, HALF, wrap, radiusAt, eyes, families, kind, G as SIZE, MAX_EYES, warpParams } from './lattice.js';
 import { MW, MH, LITE } from './groove.js';
-import { rnd, tileNoise, fleshMap, rindMap, cellMap, pulpMap, fiberMap, eyeMaps, woodMap, ringMap, dappleMap, blobMap, beadMap, juiceMap } from './textures.js';
+import { rnd, tileNoise, fleshMap, rindMap, capMap, wholeMap, heightOf, leafMap, cellMap, pulpMap, fiberMap, eyeMaps, woodMap, ringMap, dappleMap, blobMap, beadMap, juiceMap } from './textures.js';
 
 const V3 = THREE.Vector3;
 export const FLOOR = -HALF - .07;
@@ -54,7 +54,9 @@ export function createStage(canvas) {
     if (made === id) return; made = id;
     body.geometry.dispose(); body.geometry = fruitGeometry();
     U.uFlesh.value?.dispose(); U.uFlesh.value = LITE ? fleshMap(768, 320) : fleshMap(1024, 448);
-    U.uRind.value?.dispose(); U.uRind.value = LITE ? rindMap(640, 280) : rindMap(1024, 448);
+    U.uRind.value?.dispose(); U.uRind.value = LITE ? rindMap(864, 370) : rindMap(1536, 660);
+    for (const [g, dir] of [[crown, 1], [base, -1]]) { const m = g.skin.material; m.map?.dispose(); m.bumpMap?.dispose(); m.map = capMap(LITE ? 576 : 1024, LITE ? 72 : 128, dir, CAP_ARC, v => capAt(v, radiusAt(dir * HALF) + .02)[0]); m.bumpMap = heightOf(m.map); m.needsUpdate = true; }
+    hideMat.map = U.uRind.value; hideMat.needsUpdate = true;
     U.uDepth.value = kind.pluck ? C.pluckDepth : SIZE.grooveDepth; U.uBend.value.fromArray(warpParams()); U.uFam.value.fromArray(families.map(f => f.slope));
     for (const m of [eyeMesh, plugMesh, linkMesh, blobMesh, bractMesh]) m.count = eyes.length;
     pieceMesh.count = kind.pluck ? eyes.length : 0;
@@ -63,10 +65,10 @@ export function createStage(canvas) {
   }
 
   // --- 葉と底。切ると飛んでいく ---
-  const capMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55 }), cutMat = new THREE.MeshStandardMaterial({ color: '#f3c22c', roughness: .3, emissive: '#c98a10', emissiveIntensity: .25, side: THREE.DoubleSide });
-  const makeCap = dir => { const g = new THREE.Group(), R = radiusAt(dir * HALF), f = new THREE.Mesh(new THREE.CircleGeometry(R + .05, 40), cutMat); f.rotation.x = dir * Math.PI / 2; g.add(new THREE.Mesh(capGeometry(dir, R + .09), capMat), f); scene.add(g); return g; };
-  const crown = makeCap(1), base = makeCap(-1), crownLeaf = new THREE.InstancedMesh(leafGeometry(), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .5, side: THREE.DoubleSide }), 72);
-  addCrown(crownLeaf, 0, new THREE.Matrix4().makeTranslation(0, CAP * .62, 0), 72, .92); crown.add(crownLeaf);
+  const cutMat = new THREE.MeshStandardMaterial({ color: '#f3c22c', roughness: .3, emissive: '#c98a10', emissiveIntensity: .25, side: THREE.DoubleSide });
+  const makeCap = dir => { const g = new THREE.Group(), R = radiusAt(dir * HALF), f = new THREE.Mesh(new THREE.CircleGeometry(R + .05, 40), cutMat); f.rotation.x = dir * Math.PI / 2; g.skin = new THREE.Mesh(capGeometry(dir, R + .09), new THREE.MeshStandardMaterial({ roughness: .6, bumpScale: 8 })); g.add(g.skin, f); scene.add(g); return g; };
+  const crown = makeCap(1), base = makeCap(-1), crownLeaf = new THREE.InstancedMesh(leafGeometry(), new THREE.MeshStandardMaterial({ map: leafMap(), roughness: .48, side: THREE.DoubleSide }), 84);
+  addCrown(crownLeaf, 0, new THREE.Matrix4().makeTranslation(0, CAP * .74, 0), 84, .92); crown.add(crownLeaf);
 
   const bark = new THREE.MeshStandardMaterial({ color: '#6b4325', roughness: .85 });
   const board = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.33, .1, 64), [bark, new THREE.MeshStandardMaterial({ map: ringMap(LITE ? 256 : 512), roughness: .55 }), bark]);
@@ -86,9 +88,10 @@ export function createStage(canvas) {
   const blobMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: blobMap(), transparent: true, depthWrite: false }), MAX_EYES);
   const dropMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(.024, 7, 5), new THREE.MeshStandardMaterial({ color: '#ffe05a', roughness: .08 }), 40);
   blobMesh.renderOrder = -1; eyeMesh.renderOrder = 2;
-  const bractMesh = new THREE.InstancedMesh(new THREE.ConeGeometry(.04, .17, 5).translate(0, .085, 0), new THREE.MeshStandardMaterial({ color: '#9a7448', roughness: .8 }), MAX_EYES);
-  const pieceMesh = new THREE.InstancedMesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ map: juicy, vertexColors: true, roughness: .24, emissive: '#c98a10', emissiveIntensity: .2 }), C.kinds.pluck.eyes);
-  const chipMesh = new THREE.InstancedMesh(chipGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, side: THREE.DoubleSide }), 26);
+  const bractMesh = new THREE.InstancedMesh(bractGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7, side: THREE.DoubleSide }), MAX_EYES);
+  const hideMat = new THREE.MeshStandardMaterial({ roughness: .6, side: THREE.DoubleSide }); // 皮の模様は、今の実と同じものを使う
+  const pieceMesh = new THREE.InstancedMesh(new THREE.BufferGeometry(), [hideMat, new THREE.MeshStandardMaterial({ map: juicy, vertexColors: true, roughness: .24, emissive: '#c98a10', emissiveIntensity: .2 })], C.kinds.pluck.eyes);
+  const chipMesh = new THREE.InstancedMesh(chipGeometry(), [hideMat, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .35, side: THREE.DoubleSide })], 26);
   const moving = [eyeMesh, plugMesh, linkMesh, blobMesh, dropMesh, bractMesh, pieceMesh, chipMesh];
   for (const m of moving) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
   const white = new THREE.Color(1, 1, 1);
@@ -262,7 +265,7 @@ function fruitMaterial(U) {
       mp.g = soft.g; if (uDepth > .3) mp.r = soft.r; }
       float th = uv.x * 6.2831853, tip = uOpen * 1.5707963, ca = cos(tip), sa = sin(tip), t = aCap.x > .5 ? aCap.y : 1.;
       float disc = ${DISC0.toFixed(3)} * pow(${(DISC1 / DISC0).toFixed(4)}, 1. - uv.y), R = mix(aR, disc, uOpen);
-      float up = (mp.g * (.03 + .07 * texture2D(uRind, muv).r) - mp.r) * R / aR; // 皮の厚み − 溝の深さ
+      float up = (mp.g * (.03 + .07 * textureLod(uRind, muv, 2.6).a) - mp.r) * R / aR; // 皮の厚み − 溝の深さ
       vec3 er = vec3(sin(th), 0., cos(th)), ey = vec3(0., 1., 0.), out3 = er * ca + ey * sa;
       vec3 transformed = er * (R + (aCap.x > .5 ? up * (1. - uOpen) : 0.)) * t + ey * position.y * (1. - uOpen) + (aCap.x > .5 ? ey * uOpen * up : out3 * up);
       vMap = uv; vCap = aCap; vR = aR; vDr = aDr * (1. - uOpen);
@@ -302,7 +305,7 @@ function fruitMaterial(U) {
         fb = texture2D(uFiber, vec2(s * 1.9, dep * 1.5 + s * .13)); vec4 fw = fc;
         cell = (ce.rg - .502) * (1. - wall);
         // 表面：果汁の入った粒と、つぶどうしの境目
-        float seam = smoothstep(.55, .05, rn.r);
+        float seam = smoothstep(.45, .05, rn.a);
         flesh = mix(PALE, MID, clamp(ce.b * .8 + fl.a * .6 - .25, 0., 1.));
         flesh = mix(flesh, DEEP, clamp((fc.b - .5) * .5 + (ce.b - .62) * .5, 0., .4));
         flesh = mix(flesh, vec3(.98, .82, .28), ce.a * .22 + seam * .22);
@@ -338,9 +341,8 @@ function fruitMaterial(U) {
       }
       flesh *= 1. - uDim * (1. - min(1., glow * 1.5));
       flesh *= 1. - bead.a * mix(.05, .42, smoothstep(.35, .75, bead.g)) + bead.b * smoothstep(.52, .2, bead.g) * .3; // 粒の上は暗く、下に光が集まる
-      if (vCap.x > .5) { rn = vec4(.5, .5, 0., .5); sk *= smoothstep(.93, .955, vCap.y); pith *= smoothstep(.9, .95, vCap.y); }
-      if (skin > 0.) { vec3 hide = mix(vec3(.62, .27, .028), vec3(.17, .21, .03), rn.g) * (.2 + .8 * rn.r) * (.75 + .5 * rn.a); hide = mix(hide, vec3(.28, .16, .07), rn.b * .7);
-      flesh = mix(mix(flesh, vec3(.80, .74, .30), pith * .7), hide + glow * .3, sk); wet = mix(wet, 1., sk); cut *= 1. - sk; }
+      if (vCap.x > .5) { rn = vec4(.40, .30, .06, .5); sk *= smoothstep(.93, .955, vCap.y); pith *= smoothstep(.9, .95, vCap.y); }
+      if (skin > 0.) { vec3 hide = rn.rgb * 1.12; flesh = mix(mix(flesh, vec3(.80, .74, .30), pith * .7), hide + glow * .3, sk); wet = mix(wet, 1., sk); cut *= 1. - sk; }
       diffuseColor.rgb *= flesh * mix(vec3(1.), vec3(.86, .60, .20), shade); // 影は茶色くせず、濃い黄金色に`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp(mix(.10, .46, wet) + fb.b * .1 - wall * .12 - pool * .2 + shade * .1 + fl.b * .1 * (1. - vCap.x) + sk * .2, .14, .9);`)
       .replace('#include <normal_fragment_begin>', `
@@ -349,7 +351,7 @@ function fruitMaterial(U) {
       else {
         float dt = slope.x, dy = slope.y; vec2 grain = strand * (fb.r - .502) * wall * (1. - pool) * 1.1 + cell * .15; // 繊維のでこぼこ
         vec2 g = (fl.rg - .502) / .8 * (1. - min(1., cut * 1.4)); // 彫った所には、皮をむいた跡は残らない
-        if (sk > 0.) { vec2 hs = vec2(texture2D(uRind, vMap + vec2(.003, 0.)).r - texture2D(uRind, vMap - vec2(.003, 0.)).r, texture2D(uRind, vMap + vec2(0., .006)).r - texture2D(uRind, vMap - vec2(0., .006)).r) * .07 / vec2(.006 * TAU, .012 * SPAN);
+        if (sk > 0.) { vec2 hx = vec2(.0014, .0032); vec2 hs = vec2(texture2D(uRind, vMap + vec2(hx.x, 0.)).a - texture2D(uRind, vMap - vec2(hx.x, 0.)).a, texture2D(uRind, vMap + vec2(0., hx.y)).a - texture2D(uRind, vMap - vec2(0., hx.y)).a) * .095 / (2. * hx * vec2(TAU, SPAN));
         g = mix(g, hs, sk); }
         dt *= 1. - pool * .55; dy *= 1. - pool * .55; fine = grain;
         normal = normalize(vEr + vEt * (dt / vR - g.x / vR - grain.x) - vEy * (vDr - dy + g.y + grain.y));
@@ -440,7 +442,7 @@ function buildMarket(env, sun) {
   const a = new THREE.Mesh(new THREE.LatheGeometry(prof, 48), ghost), b = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.33, .1, 48), ghost);
   b.position.y = FLOOR + .02; a.castShadow = b.castShadow = true; scene.add(a, b);
 
-  const { body, bract } = wholeFruit(), leaf = new THREE.InstancedMesh(leafGeometry(), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .5, side: THREE.DoubleSide }), 260);
+  const { body, bract } = wholeFruit(), leaf = new THREE.InstancedMesh(leafGeometry(), new THREE.MeshStandardMaterial({ map: leafMap(), roughness: .5, side: THREE.DoubleSide }), 260);
   const up = new V3(1, 1, 1); let li = 0;
   const crown = (at, n, size) => { li = addCrown(leaf, li, at, n, size); };
   [[-1.8, -2.6, .95], [2.0, -3, 1.05]].forEach(([x, z, s], k) => {
@@ -455,70 +457,82 @@ function buildMarket(env, sun) {
 
 /** 葉の束。leaf の li 番目から n 枚を置く */
 function addCrown(leaf, li, base, n, size) {
-  const m = new THREE.Matrix4(), o = new THREE.Object3D(), col = new THREE.Color(), dry = new THREE.Color('#8fa066'), max = leaf.instanceMatrix.count;
+  const m = new THREE.Matrix4(), o = new THREE.Object3D(), col = new THREE.Color(), dry = new THREE.Color('#d8c48e'), blue = new THREE.Color('#c4dcd2'), max = leaf.instanceMatrix.count;
   for (let i = 0; i < n && li < max; i++) {
-    const t = i / n; o.position.set(0, t * .34 * size, 0); o.rotation.set(0, i * 2.4 + rnd() * .2, 0); o.rotateX(1.35 - t * 1.25 + (rnd() - .5) * .16);
-    const k = size * (.62 + .75 * Math.sin(Math.PI * (.2 + t * .6))); o.scale.set(size * (1.15 - t * .5), k, k); o.updateMatrix(); m.multiplyMatrices(base, o.matrix);
-    leaf.setMatrixAt(li, m); leaf.setColorAt(li++, col.set('#3c5f3a').lerp(dry, rnd() * .6));
+    // 外側は短く反り返り、内側ほど長く、まっすぐ立つ
+    const t = i / n; o.position.set(0, t * .26 * size, 0); o.rotation.set(0, i * 2.39996 + (rnd() - .5) * .3, 0); o.rotateX(1.18 - Math.pow(t, .8) * 1.1 + (rnd() - .5) * .14); o.translateZ(.07 * (1 - t) * size);
+    const k = size * (.42 + .78 * Math.sin(Math.PI * (.08 + t * .62))) * (.9 + rnd() * .2); o.scale.set(size * (1.25 - t * .55), k, k * (1.25 - t * .8)); o.updateMatrix(); m.multiplyMatrices(base, o.matrix);
+    leaf.setMatrixAt(li, m); leaf.setColorAt(li++, col.set('#ffffff').lerp(blue, rnd() * .8).lerp(dry, t < .2 ? rnd() * .6 : rnd() * .12));
   }
   return li;
 }
+/** 1つぶごとの苞の、浮き上がった先。Y=上、Z=外 */
+function bractGeometry() {
+  const pos = [], uv = [], col = [], idx = [], n = 6, tan = [.52, .33, .13], brown = [.17, .085, .035], pale = [.66, .48, .24];
+  for (let i = 0; i <= n; i++) { const t = i / n, w = .062 * Math.pow(1 - t, .8), z = .004 + .05 * t * t, c = t < .5 ? tan : brown; for (const s of [-1, 0, 1]) { pos.push(s * w, -.045 + t * .175, z - Math.abs(s) * (.012 + .01 * t)); uv.push(s * .5 + .5, t); const k = s ? .45 : 0; col.push(...tan.map((v, m) => mixf(mixf(v, brown[m], Math.min(1, t * 1.25)), pale[m], k * (1 - t * .6)))); } }
+  for (let i = 0; i < n; i++) for (const k of [0, 1]) { const a = i * 3 + k; idx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); }
+  return finish2(pos, uv, col, idx);
+}
+function finish2(pos, uv, col, idx) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  if (col) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+/** 丸い皮の断面：v=0が切り口、1が中心。返すのは [半径, 高さ] */
+const capAt = (v, R0) => [R0 * (.14 + .86 * Math.cos(v * Math.PI / 2)), CAP * Math.sin(v * Math.PI / 2)];
+const CAP_ARC = (() => { let s = 0, a = capAt(0, .85); for (let i = 1; i <= 20; i++) { const b = capAt(i / 20, .85); s += Math.hypot(b[0] - a[0], b[1] - a[1]); a = b; } return s; })();
 /** 葉のつけ根（dir=1）と底（dir=-1）の、丸い皮 */
 function capGeometry(dir, R0) {
-  const pos = [], uv = [], col = [], idx = [], nT = 120, nH = 14, step = .01665, pts = Array.from({ length: 34 }, (_, i) => ({ a: (i + 150) * 2.39983, h: i * step * 1.05 - .03 }));
-  for (let j = 0; j <= nH; j++) for (let i = 0; i <= nT; i++) {
-    const q = j / nH, h = CAP * Math.sin(q * Math.PI / 2), r = R0 * (.16 + .84 * Math.cos(q * Math.PI / 2)), a = i / nT * TAU; let A = 9, B = 9;
-    for (const p of pts) { let u = a - p.a; u -= TAU * Math.round(u / TAU); const d = Math.hypot(u * Math.max(.4, r), (q * .52 - p.h) * 1.1); if (d < A) { B = A; A = d; } else if (d < B) B = d; }
-    const e = Math.min(1, (B - A) / .11), b = e * (2 - e), k = r - .055 * (1 - b), g = dir > 0 ? .55 : .1, mid = Math.max(0, 1 - A / .09), l = (.22 + .78 * b) * (.85 + rnd() * .2);
-    pos.push(Math.sin(a) * k, dir * h, Math.cos(a) * k); uv.push(i / nT, q); col.push(...[mixf(.62, .17, g), mixf(.27, .21, g), .03].map((v, m) => mixf(v * l, [.28, .16, .07][m], mid * .7)));
-  }
+  const pos = [], uv = [], idx = [], nT = 96, nH = 14;
+  for (let j = 0; j <= nH; j++) for (let i = 0; i <= nT; i++) { let [r, h] = capAt(j / nH, R0); const a = i / nT * TAU; if (!j) h = -.022; // 胴の皮に少しかぶせて、継ぎ目を隠す
+    pos.push(Math.sin(a) * r, dir * h, Math.cos(a) * r); uv.push(i / nT, j / nH); }
   for (let j = 0; j < nH; j++) for (let i = 0; i < nT; i++) { const p = j * (nT + 1) + i, q = p + nT + 1; if (dir > 0) idx.push(p, p + 1, q, q, p + 1, q + 1); else idx.push(p, q, p + 1, q, q + 1, p + 1); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  return finish2(pos, uv, null, idx);
 }
 /** むけて落ちる皮。外は緑と茶、内は黄色 */
 function chipGeometry() {
   const pos = [], uv = [], col = [], idx = [], n = 8, m = 4;
   for (const side of [0, 1]) for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) {
-    const a = (i / n - .5) * .74, w = 1 - .12 * Math.abs(j / m - .5) * 2, r = 1 - side * .03; pos.push(Math.sin(a * w) * r, (j / m - .5) * .3, Math.cos(a) * r - 1); uv.push(i / n, j / m);
+    const a = (i / n - .5) * .74, w = 1 - .12 * Math.abs(j / m - .5) * 2, r = 1 - side * .03; pos.push(Math.sin(a * w) * r, (j / m - .5) * .3, Math.cos(a) * r - 1); uv.push(.2 + a * .9 / TAU, .5 + (j / m - .5) * .3 / (2 * HALF));
     const k = .5 + .5 * ((i + j) % 2); col.push(...(side ? [.86, .70, .2] : [.40 * k, .27 * k, .03]));
   }
   for (const side of [0, 1]) for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const p = side * (m + 1) * (n + 1) + j * (n + 1) + i, q = p + n + 1; if (side) idx.push(p, q, p + 1, q, q + 1, p + 1); else idx.push(p, p + 1, q, q, p + 1, q + 1); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  const half = idx.length / 2; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); g.addGroup(0, half, 0); g.addGroup(half, half, 1); return g;
 }
 /** 手でちぎった1つぶ。輪郭は、となりの目との境目そのもの。上は皮、下は実 */
 function pieceGeometry() {
   const mid = eyes[eyes.length >> 1], near = eyes.filter(e => e !== mid && Math.abs(e.y - mid.y) < .7).map(e => [mid.y - e.y, wrap(e.theta - mid.theta)]);
   const reach = a => Math.min(...near.map(([x, z]) => { const c = x * Math.cos(a) + z * Math.sin(a); return c > .01 ? (x * x + z * z) / 2 / c : 9; }));
-  const pos = [], uv = [], col = [], idx = [], seg = 36, hide = [.50, .25, .03], rows = [[0, .1, [.28, .16, .07]], [.1, .098, hide], [.2, .06, hide], [.245, 0, [.16, .10, .02]], [.238, -.03, [.86, .74, .26]], [.2, -.13, flesh(.4)], [.12, -.3, flesh(.75)], [0, -.36, flesh(1)]];
-  rows.forEach(([r, h, c]) => { for (let i = 0; i < seg; i++) { const a = i / seg * TAU, k = r ? mixf(1, reach(a) * .97 / .245, Math.min(1, r * 5)) : 1; pos.push(Math.cos(a) * r * k, h, Math.sin(a) * r * k); uv.push(i / seg, h); const v = .86 + rnd() * .22; col.push(...c.map(q => q * v)); } });
-  for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < seg; i++) { const a = j * seg + i, b = j * seg + (i + 1) % seg; idx.push(a, b, a + seg, b, b + seg, a + seg); }
-  return finish(pos, idx, uv, col);
+  const pos = [], uv = [], col = [], idx = [], seg = 36, W = [1, 1, 1];
+  const rows = [[0, .07, W], [.1, .078, W], [.2, .056, W], [.245, 0, W], [.245, 0, [.80, .72, .30]], [.238, -.03, [.86, .74, .26]], [.2, -.13, flesh(.4)], [.12, -.3, flesh(.75)], [0, -.36, flesh(1)]];
+  rows.forEach(([r, h, c], j) => { for (let i = 0; i < seg; i++) {
+    const a = i / seg * TAU, k = r ? mixf(1, reach(a) * .97 / .245, Math.min(1, r * 5)) : 1, x = Math.cos(a) * r * k, z = Math.sin(a) * r * k, v = j > 3 ? .86 + rnd() * .22 : 1; pos.push(x, h, z); col.push(...c.map(q => q * v));
+    if (j > 3) uv.push(i / seg, h); else uv.push((mid.theta + z) / TAU, (mid.y - x + HALF) / (2 * HALF));
+  } });
+  for (let j = 0; j < rows.length - 1; j++) if (j !== 3) for (let i = 0; i < seg; i++) { const a = j * seg + i, b = j * seg + (i + 1) % seg; idx.push(a, b, a + seg, b, b + seg, a + seg); }
+  // 置く時の向き（main.js の pose）が鏡うつしなので、面の回り順だけを逆にし、法線は外向きのままにする
+  const turn = () => { for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]]; };
+  let g = finish2(pos, uv, col, idx); if (g.attributes.normal.getY(seg + 1) < 0) { turn(); g = finish2(pos, uv, col, idx); }
+  turn(); g.setIndex(idx);
+  g.addGroup(0, seg * 18, 0); g.addGroup(seg * 18, idx.length - seg * 18, 1); return g;
 }
 
 /** まだむいていない実：うろこ状のふくらみと、乾いたとげ */
 function wholeFruit() {
-  const nT = LITE ? 200 : 260, nY = LITE ? 130 : 170, H = HALF * 1.1, prof = y => Math.pow(Math.max(0, 1 - Math.pow(Math.abs(y / H), 2.7)), .5) * (y > 0 ? 1 - .06 * y : 1), n = tileNoise(60, 30), pos = [], uv = [], col = [], idx = [];
-  const F = new Float32Array((nT + 1) * (nY + 1)).fill(9), G = F.slice();
-  for (const e of eyes) for (let j = 0; j <= nY; j++) {
-    const y = -H + j / nY * 2 * H; if (Math.abs(y - e.y) > .42) continue; const r = Math.max(.45, prof(y));
-    for (let i = 0; i <= nT; i++) { let a = i / nT * TAU - e.theta; a -= TAU * Math.round(a / TAU); const d = Math.hypot(a * r, y - e.y), k = j * (nT + 1) + i; if (d < F[k]) { G[k] = F[k]; F[k] = d; } else if (d < G[k]) G[k] = d; }
-  }
+  const nT = 120, nY = 90, H = HALF * 1.1, prof = y => Math.pow(Math.max(0, 1 - Math.pow(Math.abs(y / H), 2.7)), .5) * (y > 0 ? 1 - .06 * y : 1), pos = [], uv = [], idx = [];
+  const map = wholeMap(LITE ? 640 : 1024, LITE ? 300 : 480, H, v => prof((v * 2 - 1) * H)), { data, width: W, height: h } = map.image;
   for (let j = 0; j <= nY; j++) for (let i = 0; i <= nT; i++) {
-    const k = j * (nT + 1) + i, y = -H + j / nY * 2 * H, a = i / nT * TAU, edge = Math.min(1, Math.max(0, (G[k] - F[k]) / .11)), b = edge * (2 - edge), v = n(i / nT, j / nY);
-    const r = prof(y) * (.93 + .085 * b + (v - .5) * .012); pos.push(Math.sin(a) * r, y, Math.cos(a) * r); uv.push(i / nT, j / nY);
-    const green = Math.max(0, Math.min(1, .25 + y / H * .45 + (v - .5) * .5)), c = [mixf(.66, .20, green), mixf(.30, .20, green), mixf(.035, .03, green)], mid = Math.max(0, 1 - F[k] / .09);
-    const l = (.22 + .78 * b) * (.8 + v * .4); col.push(...c.map((q, m) => mixf(q * l, [.30, .17, .08][m], mid * .7)));
+    const y = -H + j / nY * 2 * H, a = i / nT * TAU, z = data[(Math.min(h - 1, Math.floor(j / nY * h)) * W + Math.floor(i / nT * W) % W) * 4 + 3] / 255, r = prof(y) * (.95 + .06 * z); pos.push(Math.sin(a) * r, y, Math.cos(a) * r); uv.push(i / nT, j / nY);
   }
   for (let j = 0; j < nY; j++) for (let i = 0; i < nT; i++) { const p = j * (nT + 1) + i, q = p + nT + 1; idx.push(p, p + 1, q, q, p + 1, q + 1); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-  const body = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5 }));
-  const bract = new THREE.InstancedMesh(new THREE.ConeGeometry(.045, .2, 5).translate(0, .1, 0), new THREE.MeshStandardMaterial({ color: '#9a7448', roughness: .8 }), eyes.length), o = new THREE.Object3D();
-  eyes.forEach((e, i) => { const r = prof(e.y) * .99; o.position.set(Math.sin(e.theta) * r, e.y - .03, Math.cos(e.theta) * r); o.rotation.set(0, e.theta, 0); o.rotateX(.42); o.scale.set(1, .8 + rnd() * .5, .4); o.updateMatrix(); bract.setMatrixAt(i, o.matrix); });
+  const body = new THREE.Mesh(finish2(pos, uv, null, idx), new THREE.MeshStandardMaterial({ map, bumpMap: heightOf(map), bumpScale: 4, roughness: .55 }));
+  const bract = new THREE.InstancedMesh(bractGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7, side: THREE.DoubleSide }), eyes.length), o = new THREE.Object3D();
+  eyes.forEach((e, i) => { const r = prof(e.y) * 1.0; o.position.set(Math.sin(e.theta) * r, e.y, Math.cos(e.theta) * r); o.rotation.set(0, e.theta, 0); o.scale.setScalar(.85 + rnd() * .3); o.updateMatrix(); bract.setMatrixAt(i, o.matrix); });
   return { body, bract };
 }
+/** 葉：中央がくぼみ、先へ反る。縁に小さなトゲ */
 function leafGeometry() {
-  const p = [], ix = [], uv = [], n = 8;
-  for (let i = 0; i <= n; i++) { const t = i / n, w = .085 * Math.pow(1 - t, .75) * (1 + .3 * Math.sin(t * 3)), z = .42 * t * t; p.push(-w, t, z + w * .5, 0, t, z, w, t, z + w * .5); uv.push(0, t, .5, t, 1, t); }
-  for (let i = 0; i < n; i++) for (const k of [0, 1]) { const a = i * 3 + k; ix.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return g;
+  const p = [], ix = [], uv = [], n = LITE ? 12 : 18;
+  for (let i = 0; i <= n; i++) { const t = i / n, w = .1 * Math.pow(1 - t, .7) * (1 + .15 * Math.sin(t * 3)) * (i % 2 ? 1.1 : .95), z = .34 * t * t; for (const s of [-1, -.45, 0, .45, 1]) { p.push(s * w, t, z + w * .75 * s * s); uv.push(s * .5 + .5, t); } }
+  for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { const a = i * 5 + k; ix.push(a, a + 1, a + 5, a + 1, a + 6, a + 5); }
+  return finish2(p, uv, null, ix);
 }
