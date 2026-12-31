@@ -37,7 +37,10 @@ body:not([data-screen=title]) #title,body:not([data-screen=play]) :is(#hud,#hint
 .sheet{position:fixed;inset:auto 0 max(16px,env(safe-area-inset-bottom));margin:auto;width:min(440px,calc(100% - 28px));background:var(--paper);border-radius:22px;padding:20px;text-align:center;animation:up .45s cubic-bezier(.2,.9,.3,1.1)}
 @keyframes up{from{translate:0 60%;opacity:0}}
 #message{margin:0 0 10px;font-size:20px;font-weight:800;line-height:1.35;text-wrap:balance}
-dl{display:grid;grid-template-columns:1fr 1fr;margin:0 0 16px}
+#count{position:fixed;inset:max(9vh,env(safe-area-inset-top)) 16px auto;margin:0;text-align:center;font:900 clamp(34px,11vw,64px)/1.15 system-ui,"Hiragino Sans","Noto Sans",sans-serif;color:#fff6d8;text-shadow:0 .07em 0 #06504f;pointer-events:none}
+#count:empty,body[data-screen=play] #count{display:none}
+.plain:disabled{opacity:.6;cursor:default}
+dl{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;align-items:end;margin:0 0 16px}
 dt{font-size:14px}dd{margin:0;font:400 38px/1.15 Title,system-ui;color:var(--red)}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .row button{padding-inline:10px}

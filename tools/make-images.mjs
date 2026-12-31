@@ -8,7 +8,7 @@ const p = await b.newPage({ viewport: { width: 1200, height: 630 }, locale: 'ja'
 await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForSelector('#start:enabled', { timeout: 60000 });
 await p.evaluate(() => {
   document.getElementById('start').click();
-  const P = __pine, f = P.families[0];
+  const P = __pine; P.load(0); const f = P.families[0];
   for (const line of [0, 5, 2, 7, 4]) for (const n of P.lineOf(line, 8)) {
     const e = P.eyes[n];
     for (let i = -8; i <= 8; i++) if ((n >= 8 || i >= 0) && (n + 8 < 150 || i <= 0)) P.groove.stamp(e.theta + f.dTheta * i / 16, e.y + f.dy * i / 16, .115, .14);

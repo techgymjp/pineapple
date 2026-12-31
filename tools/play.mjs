@@ -13,7 +13,8 @@ page.on('console', m => ['error', 'warning'].includes(m.type()) && !/GPU stall|G
 page.on('pageerror', e => console.log('ERROR', e.message));
 await page.goto(base); await page.waitForSelector('#start:enabled'); await page.waitForTimeout(500);
 await page.screenshot({ path: OUT + '/title.png' });
-await page.click('#start'); await page.waitForTimeout(400);
+if (process.env.GUIDE) await page.evaluate(v => { const e = document.getElementById('optGuide'); e.value = v; e.dispatchEvent(new Event('change')); }, process.env.GUIDE);
+await page.click('#start'); await page.evaluate(() => __pine.load(0)); await page.waitForTimeout(400);
 const S = () => page.evaluate(() => __pine.s), J = +process.env.JITTER || 0;
 let shots = 0; const shot = async n => { if (shots < 14) { shots++; await page.screenshot({ path: `${OUT}/${n}.png` }); } };
 const max = +process.env.LINES || K;

@@ -55,6 +55,23 @@ export function fleshMap(W, H) {
   }
   return tex(data, W, H, false);
 }
+/** 皮：R=うろこのふくらみ、G=緑の度合い、B=中心の乾いた所、A=色むら */
+export function rindMap(W, H) {
+  const F = new Float32Array(W * H).fill(9), S = F.slice(), cx = TAU / W, cy = 2 * HALF / H, R = Math.sqrt(TAU * 2 * HALF / eyes.length) * 1.25;
+  for (const e of eyes) {
+    const r = radiusAt(e.y), ir = Math.ceil(R / r / cx), jr = Math.ceil(R / cy), ci = Math.round(e.theta / cx), cj = Math.round((e.y + HALF) / cy);
+    for (let j = Math.max(0, cj - jr); j <= Math.min(H - 1, cj + jr); j++) for (let i = ci - ir; i <= ci + ir; i++) {
+      const d = Math.hypot((i * cx - e.theta) * r, (j + .5) * cy - HALF - e.y), k = j * W + ((i % W) + W) % W;
+      if (d < F[k]) { S[k] = F[k]; F[k] = d; } else if (d < S[k]) S[k] = d;
+    }
+  }
+  const n = tileNoise(60, 30), n2 = tileNoise(9, 5), data = new Uint8Array(W * H * 4);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const k = j * W + i, edge = Math.min(1, (S[k] - F[k]) / (R * .32)), v = n(i / W, j / H);
+    data[k * 4] = b8(edge * (2 - edge)); data[k * 4 + 1] = b8(.06 + j / H * .5 + (v - .5) * .35 + (n2(i / W, j / H) - .5) * .5); data[k * 4 + 2] = b8(1 - F[k] / (R * .3)); data[k * 4 + 3] = b8(v);
+  }
+  return tex(data, W, H, false);
+}
 /** 細かい繊維と粒：RG=傾き、B=濃さ、A=濡れ方のむら */
 export function fiberMap(S = 256) {
   const a = tileNoise(60, 14), b = tileNoise(110, 34), c = tileNoise(10, 8), d = tileNoise(44, 44), h = new Float32Array(S * S), data = new Uint8Array(S * S * 4);
@@ -64,6 +81,31 @@ export function fiberMap(S = 256) {
     data[k] = b8(gx * 1.6 + .5); data[k + 1] = b8(gy * 1.6 + .5); data[k + 2] = b8(smooth(.25, .75, h[j * S + i])); data[k + 3] = b8(c(i / S, j / S) * .6 + d(i / S, j / S) * .4);
   }
   return tex(data, S, S, true);
+}
+
+/** 果肉の粒（果汁の入った細長い袋）を、正面から見た模様：RG=傾き、B=明るさ、A=境目 */
+export function cellMap(S = 256, N = 19) {
+  const px = [], h = new Float32Array(S * S), tone = h.slice(), data = new Uint8Array(S * S * 4), n = tileNoise(5, 5);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) px.push([(i + .5 + (j % 2) * .5 + (rnd() - .5) * .8) / N, (j + .5 + (rnd() - .5) * .8) / N, rnd()]);
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    const u = i / S, v = j / S, cj = Math.floor(v * N), ci = Math.floor(u * N); let a = 9, b = 9, c = 0;
+    for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) { const p = px[((cj + y + N) % N) * N + (ci + x + N) % N], dx = p[0] - u, dy = p[1] - v, d = Math.hypot(dx - Math.round(dx), (dy - Math.round(dy)) * .8) * N; if (d < a) { b = a; a = d; c = p[2]; } else if (d < b) b = d; }
+    const e = smooth(0, .42, b - a), k = j * S + i; h[k] = e; tone[k] = c * .62 + n(u, v) * .38;
+  }
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    const k = j * S + i, gx = h[j * S + (i + 1) % S] - h[j * S + (i + S - 1) % S], gy = h[((j + 1) % S) * S + i] - h[((j + S - 1) % S) * S + i];
+    data[k * 4] = b8(gx * .8 + .5); data[k * 4 + 1] = b8(gy * .8 + .5); data[k * 4 + 2] = b8(tone[k]); data[k * 4 + 3] = b8(1 - h[k]);
+  }
+  return tex(data, S, S, true);
+}
+/** はがした鎖やつぶの断面に重ねる、繊維の色 */
+export function pulpMap(S = 128) {
+  const a = tileNoise(42, 5), b = tileNoise(16, 3), data = new Uint8Array(S * S * 4);
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    const u = i / S, v = j / S, f = smooth(.25, .8, a(u, v) * .65 + b(u, v) * .35), w = smooth(.66, .9, a(u + .37, v)), k = (j * S + i) * 4;
+    data[k] = b8(1); data[k + 1] = b8(mix(.99, .80, f) + w * .05); data[k + 2] = b8(mix(.86, .42, f) + w * .3); data[k + 3] = 255;
+  }
+  const t = tex(data, S, S, true); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
 /** 目：乾いた花のあと。ささくれた縁、くぼんだ中心。返すのは [濃い色, 薄い色, 凹凸] */

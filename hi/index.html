@@ -57,6 +57,7 @@
   <h1 data-t="title">अनानास की सर्पिल छिलाई</h1>
   <div class="menu">
     <button id="start" class="main" disabled><span id="startText">तैयारी हो रही है</span><i id="bar"></i></button>
+    <button id="pluck" class="plain" data-t="pluck" disabled>हाथ से तोड़ें</button>
     <button id="how" class="plain" data-t="how">कैसे खेलें</button>
     <button id="langOpen" class="link"></button>
   </div>
@@ -70,26 +71,29 @@
   </div>
 </div>
 <p id="hint" role="status"></p>
+<p id="count" role="status"></p>
 
 <section id="result" class="sheet" hidden>
   <p id="message"></p>
   <dl>
     <div><dt data-t="flesh"></dt><dd id="rFlesh"></dd></div>
     <div><dt data-t="missed"></dt><dd id="rMissed"></dd></div>
+    <div><dt data-t="chain"></dt><dd id="rChain"></dd></div>
   </dl>
   <div class="row"><button id="again" class="main" data-t="again"></button><button id="share" class="plain" data-t="share"></button></div>
 </section>
 
 <dialog id="howBox">
   <h2 data-t="how"></h2>
-  <ol><li data-t="s1"></li><li data-t="s2"></li><li data-t="s3"></li></ol>
-  <p data-t="s4"></p><p data-t="s5"></p><p id="pcHelp"></p>
+  <ol><li data-t="s0"></li><li data-t="s1"></li><li data-t="s2"></li><li data-t="s3"></li></ol>
+  <p data-t="s6"></p><p data-t="s7"></p><p data-t="s4"></p><p data-t="s5"></p><p id="pcHelp"></p>
   <button class="main close" data-t="close"></button>
 </dialog>
 <dialog id="setBox">
   <h2 data-t="settings"></h2>
   <label><span data-t="sound"></span><input type="checkbox" id="optSound" checked></label>
   <label><span data-t="pale"></span><input type="checkbox" id="optPale"></label>
+  <label><span data-t="guide"></span><select id="optGuide"><option value="auto" data-t="gAuto"></option><option value="on" data-t="gOn"></option><option value="off" data-t="gOff"></option></select></label>
   <label><span data-t="lang"></span><select id="optLang"></select></label>
   <div class="row"><button id="restart" class="plain" data-t="restart"></button><button id="home" class="plain" data-t="home"></button></div>
   <button class="main close" data-t="close"></button>

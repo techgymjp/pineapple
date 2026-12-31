@@ -1,8 +1,9 @@
-// 遊びの決まり：触れる → 道を選ぶ → 彫る → はがす → 1周する
+// 遊びの決まり：葉と底を切る → 皮をむく → 目に触れて道を選ぶ → 彫る → はがす → 1周して渦に開く
+// 手でちぎる実は、つまむ → 引き抜く だけ
 import { CONFIG as C } from './config.js';
-import { TAU, HALF, wrap, radiusAt, eyes as LAYOUT, families, pathError, surfaceDist, lineOf } from './lattice.js';
+import { TAU, HALF, wrap, radiusAt, eyes as LAYOUT, families, kind, G, setFruit, along, pathError, surfaceDist, lineOf } from './lattice.js';
 import { Groove, LITE } from './groove.js';
-import { createStage, FLOOR } from './scene.js';
+import { createStage, FLOOR, CAP, discAt } from './scene.js';
 import * as snd from './sound.js';
 import { LANGS, RTL, text, pick, pageTitle } from './i18n.js';
 
@@ -30,26 +31,45 @@ function setLang(l) {
 
 // ================================================================ 状態
 const groove = new Groove();
-const eyes = LAYOUT.map(e => ({ ...e, pos: null, prev: null, up: null }));
+let eyes = LAYOUT.map(e => ({ ...e }));
 let loaded = false, stage, V3;
-let phi = 0, phiTo = null, spin = 0, screen = 'title', left = C.eyeCount, chains = 0, mode = null, ropes = [], ropeNow = null;
+let phi = 0, phiTo = null, spin = 0, screen = 'title', left = eyes.length, chains = 0, mode = null, ropes = [], ropeNow = null;
+let guideMode = 'auto', skill = 0, misses = 0, reads = 0; // 光る道の出し方と、慣れの度合い
+// phase：'top' 葉と底を切る、'skin' 皮をむく、'carve' 彫ってはがす、'pluck' ちぎる
+let phase = 'carve', no = 0, plucking = false, best = 0, used = {}, caps = [], lift = 0, open = 0, tilt = 0, chips = [], pickNo = 0;
 let reveal = null, fade = 0, final = null, clock = 0, awake = 0, pale = false;
 const stir = (s = .5) => { awake = Math.max(awake, clock + s); };
 const fmt = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
 
-function newFruit() {
-  groove.reset(); ropes = []; ropeNow = mode = reveal = final = null; left = C.eyeCount; chains = 0; fade = 0; phiTo = null; spin = 0;
+/** 今の慣れに合った、光る道の出し方 */
+function guideNow() {
+  const g = C.guides;
+  if (guideMode === 'on') return g[0];
+  const best = guideMode === 'off' ? g.at(-1) : g.findLast(o => skill >= o.from);
+  return guideMode === 'auto' && misses >= C.helpAfterMisses ? { ...best, show: Math.max(best.show, g[1].show) } : best;
+}
+const reading = () => guideNow().show === 0;
+/** 今の番号の実を、むく前の姿で置く。skip は確かめる時だけ使う */
+function newFruit(skip = false) {
+  const id = plucking ? 'pluck' + (no % 2 ? '-m' : '') : C.order[no < C.order.length ? no : 1 + (no - 1) % (C.order.length - 1)], [name, m] = id.split('-');
+  setFruit(name, !!m, .3); if (stage) stage.setFruit(id);
+  eyes = LAYOUT.map(e => ({ ...e, pos: V3 && new V3(), prev: V3 && new V3(), up: V3 && new V3() }));
+  phase = kind.pluck ? 'pluck' : skip ? 'carve' : 'top'; groove.reset(phase !== 'carve'); if (kind.pluck) groove.makeCells();
+  caps = [1, -1].map(dir => ({ dir, on: phase === 'top' || (kind.pluck && dir > 0), x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, turn: 0 }));
+  ropes = []; ropeNow = mode = reveal = final = null; left = eyes.length; chains = best = 0; used = {}; chips = []; fade = open = tilt = 0; lift = phase === 'top' ? .27 : 0; phiTo = null; spin = 0; pickNo = 0;
   for (const e of eyes) Object.assign(e, { state: ROOTED, fam: null, weak: false, minD: 9, near: false, above: null, below: null, bornAt: -9, linkAt: -9 });
-  if (stage) { stage.U.uFlow.value = -9; stage.knife.visible = false; }
-  refresh(); stir(1);
+  if (stage) { stage.U.uFlow.value = -9; stage.U.uCount.value.w = 0; stage.knife.visible = false; }
+  $('count').textContent = ''; refresh(); stir(1);
 }
 function refresh() {
   if (!t) return;
-  $('remain').textContent = fmt(t.remain, { n: left });
+  $('remain').textContent = phase === 'top' || phase === 'skin' ? '' : fmt(t.remain, { n: left });
+  $('done').hidden = phase === 'top' || phase === 'skin';
   let h = '';
-  if (screen === 'play') {
+  if (screen === 'play' && phase !== 'carve') h = phase === 'top' ? t.hCut : phase === 'skin' ? t.hSkin : eyes.length - left < 3 ? t.hPluck : '';
+  else if (screen === 'play') {
     const ready = eyes.some(e => e.state === LOOSE && lineReady(e));
-    if (mode?.type === 'touch' && !mode.loose) h = chains < 2 ? t.hTrace : '';
+    if (mode?.type === 'touch' && !mode.loose) h = reading() ? (reads < 2 ? t.hRead : '') : chains < 2 ? t.hTrace : '';
     else if (mode) h = mode.type === 'pull' && !ropeNow && chains < 2 ? t.hPull : '';
     else if (ready) h = chains < 3 ? t.hPull : '';
     else if (chains < 1) h = t.hTouch;
@@ -67,11 +87,11 @@ function unlink(e) {
 }
 function tryLink(e, dir) {
   const f = e.fam;
-  for (let i = 1, n = e.n + dir * f.k; n >= 0 && n < C.eyeCount; i++, n += dir * f.k) {
+  for (let i = 1, n = e.n + dir * f.k; n >= 0 && n < eyes.length; i++, n += dir * f.k) {
     const o = eyes[n];
     if (o.state === PEELED) continue;
     if (o.state !== LOOSE || o.fam !== f) return;
-    if (!groove.joined(e, dir * i * f.dTheta, dir * i * f.dy, C.grooveDepth * C.linkMinDepth, C.weakWidth)) return;
+    if (!groove.joined(e, along(f, e.y, o.y), o.y - e.y, G.grooveDepth * C.linkMinDepth, G.weakWidth)) return;
     const lo = dir > 0 ? e : o, hi = dir > 0 ? o : e;
     if (lo.above || hi.below) return;
     lo.above = hi; hi.below = lo; lo.linkAt = clock; return;
@@ -98,17 +118,22 @@ function nearestEye(h, radius) {
   return best;
 }
 function down(ev) {
+  if (screen === 'final' && final) { final.rate = 3; return; } // さわると、早送り
   if (screen !== 'play' || ptr || ev.button > 0) return;
   snd.wake(); ev.preventDefault();
   ptr = { id: ev.pointerId, ...at(ev) }; ptr.x0 = ptr.x; ptr.y0 = ptr.y;
   try { $('stage').setPointerCapture(ev.pointerId); } catch {}
   phiTo = null; spin = 0;
-  const h = stage.surface(ptr.x, ptr.y), e = h.hit && nearestEye(h, C.pickRadius);
+  if (phase === 'top') return startCut();
+  const h = phase === 'skin' ? rindAim() : stage.surface(ptr.x, ptr.y);
+  if (phase === 'skin' && h) { mode = { type: 'skin', theta: h.theta, y: h.y > HALF - .35 ? HALF : h.y < -HALF + .3 ? -HALF : h.y, x: ptr.x, sy: ptr.y, speed: 4, cut: 0 }; refresh(); return stir(); }
+  const e = phase !== 'skin' && h.hit && nearestEye(h, phase === 'pluck' ? .4 : G.pickRadius);
+  if (e && phase === 'pluck') { mode = { type: 'pick', eye: e, x: ptr.x, y: ptr.y, tension: 0 }; snd.play('weak'); buzz(5); return stir(); }
   if (!e) mode = { type: 'turn', x: ptr.x };
   else {
     const loose = e.state === LOOSE && !e.weak;
     mode = { type: 'touch', eye: e, loose };
-    if (!loose) { reveal = { eye: e, reach: 0, fams: families, w: [1, 1, 1] }; snd.play('reveal'); buzz(5); }
+    if (!loose) { const g = guideNow(); reveal = { eye: e, reach: 0, fams: families, w: [1, 1, 1], show: g.show, vis: g.show > 0 ? 1 : 0 }; mode.guide = g; if (g.show) snd.play('reveal'); buzz(5); }
   }
   refresh(); stir();
 }
@@ -121,13 +146,17 @@ function up(ev) {
   if (!ptr || ev.pointerId !== ptr.id) return;
   snd.wake(); ptr = null;
   if (mode?.type === 'carve') endCarve();
-  if (ropeNow) { ropeNow.held = false; ropeNow = null; }
+  if (mode?.type === 'skin') endSkin();
+  if (ropeNow) {
+    if (mode?.type === 'held') { const e = ropeNow.ids[0]; e.prev.set(e.pos.x - (Math.random() - .5) * .07, e.pos.y - .02, e.pos.z - Math.random() * .03); } // つぶは、少しずつ違う所へ転がる
+    ropeNow.held = false; ropeNow = null;
+  }
   mode = null; snd.carve(0); stage.knife.visible = false; refresh(); stir(2);
 }
 
 /** 画面の上での、道の向き */
 function screenDir(e, f, sign) {
-  const a = stage.toScreen(e.theta + phi, e.y), ax = a.x, ay = a.y, k = .5 * sign, b = stage.toScreen(e.theta + phi + f.dTheta * k, e.y + f.dy * k);
+  const a = stage.toScreen(e.theta + phi, e.y), ax = a.x, ay = a.y, k = .5 * sign, b = stage.toScreen(e.theta + phi + along(f, e.y, e.y + f.dy * k), e.y + f.dy * k);
   const l = Math.hypot(b.x - ax, b.y - ay) || 1; return { x: (b.x - ax) / l, y: (b.y - ay) / l };
 }
 function decide() {
@@ -141,7 +170,7 @@ function decide() {
       let n = e.n + s * e.fam.k; while (eyes[n] && (eyes[n].state === PEELED || (eyes[n].state === LOOSE && !eyes[n].weak))) n += s * e.fam.k;
       if (!eyes[n]) continue;
       const v = screenDir(e, e.fam, s);
-      if ((v.x * dx + v.y * dy) / d > .82) { reveal = { eye: e, reach: 9, fams: families, w: families.map(f => +(f === e.fam)) }; return beginCarve(e, e.fam, v); }
+      if ((v.x * dx + v.y * dy) / d > .82) { const g = guideNow(); reveal = { eye: e, reach: 9, fams: families, w: families.map(f => +(f === e.fam)), show: g.show, vis: g.show > 0 ? 1 : 0 }; mode.guide = g; return beginCarve(e, e.fam, v); }
     }
     return armPull(chainOf(e), e);
   }
@@ -151,40 +180,126 @@ function decide() {
   if (d >= C.decidePx) beginCarve(e, bf, bv);
 }
 
+// ================================================================ 葉と底を切る
+function startCut() {
+  // 近い方の切り口をねらう。横に、実の幅の半分ほど動かせば切れる
+  const c = caps.filter(o => o.on).map(o => ({ o, y: stage.toScreen(0, o.dir * HALF).y - lift * stage.pxPerUnit })).sort((a, b) => Math.abs(a.y - ptr.y) - Math.abs(b.y - ptr.y))[0];
+  mode = { type: 'cut', cap: c.o, line: c.y, x: ptr.x, p: 0 }; stir();
+}
+function cutStep() {
+  const m = mode, u = stage.pxPerUnit, near = Math.abs(ptr.y - m.line) < u * .7;
+  if (!near) m.x = ptr.x;
+  m.p = clamp(Math.abs(ptr.x - m.x) / (u * .8), 0, 1);
+  stage.onPlane(ptr.x, near ? m.line : ptr.y, 1, stage.knife.position); stage.knife.visible = true; snd.carve(near ? m.p * 4 : 0, true);
+  if (m.p >= 1) { flyCap(m.cap, Math.sign(ptr.x - m.x)); stage.knife.visible = false; mode = null; if (!caps.some(o => o.on)) { phase = 'skin'; } refresh(); }
+}
+function flyCap(c, side) {
+  Object.assign(c, { on: false, vx: side * 3.4, vy: c.dir > 0 ? 2.6 : .4, vz: 2.2, turn: -side * 5, y: 0 }); snd.carve(0); snd.play('zaku'); buzz(30); place(tmp, 0, c.dir * HALF, 0); drip(tmp, 9, 1); stir(2);
+}
+
+// ================================================================ 皮をむく
+/** 指の下の皮。実の上や下の外からなぞり始めても、むけるようにする */
+function rindAim() {
+  const h = stage.surface(ptr.x, ptr.y), x = (ptr.x - innerWidth / 2) / stage.pxPerUnit; if (h.hit) return h;
+  if (Math.abs(x) > .95) return null;
+  return { theta: Math.asin(x), y: ptr.y < stage.toScreen(0, 0).y ? HALF : -HALF };
+}
+function skinStep(dt) {
+  const m = mode, h = rindAim() || { theta: m.theta, y: m.y }, y = h.y > HALF - .14 ? HALF : h.y < -HALF + .22 ? -HALF : h.y, d = Math.abs(y - m.y);
+  m.speed += (d / clamp(realDt, .001, .25) - m.speed) * (1 - Math.exp(-dt / .09)); m.theta += (h.theta - m.theta) * (1 - Math.exp(-12 * dt));
+  if (d > .004) {
+    // 速いと緑が残り、とても遅いと実まで厚くむける
+    const cut = groove.skinStrip(m.theta - phi, m.y, y, C.peelWidth * Math.min(1, .8 + m.cut), .7 * smooth(C.peelFast * .7, C.peelFast * 1.4, m.speed), .03 * smooth(C.peelSlow, C.peelSlow * .35, m.speed));
+    m.cut += d; m.chip = (m.chip || 0) + (cut ? d : 0); m.y = y;
+    if (m.chip > .24) { m.chip = 0; place(tmp, m.theta, y, .08); chips.push({ p: tmp.clone(), v: new V3(Math.sin(m.theta) * 1.2 + (Math.random() - .5), .5, 1.5), a: m.theta, r: 0, w: (Math.random() - .5) * 9, life: 1.6 }); if (chips.length > 26) chips.shift(); }
+    if (cut && Math.random() < .3) { place(tmp, m.theta, y, 0); drip(tmp, 1, 1); }
+  }
+  snd.carve(d > .004 ? m.speed * .8 : 0, true);
+  place(stage.knife.position, m.theta, y, .02); stage.knife.visible = true;
+  if (groove.skin < C.peelEnough) endSkin(); else if (m.cut > .9 && (y <= -HALF + .12 || y >= HALF - .12)) { nextRind(); m.cut = 0; }
+}
+function endSkin() {
+  snd.carve(0); stage.knife.visible = false; mode = null;
+  if (groove.skin < C.peelEnough) { groove.clearRind(); phase = 'carve'; snd.play('free'); buzz(18); phiTo = null; } else nextRind();
+  refresh(); stir();
+}
+/** 皮が残っている所を、正面へ回す。むいた帯のすぐとなりを選び、細い残りを作らない */
+function nextRind() {
+  const N = 120, col = [], half = Math.round(C.peelWidth * .82 / TAU * N), all = [];
+  for (let i = 0; i < N; i++) { let n = 0; for (let j = 0; j < 14; j++) n += groove.rindAt((i + .5) / N * TAU, -HALF + (j + .5) / 14 * 2 * HALF); col.push(n); }
+  for (let i = 0; i < N; i++) { let n = 0; for (let a = -half; a <= half; a++) n += col[(i + a + N) % N]; all.push({ n, d: wrap(-(i + .5) / N * TAU - phi) }); }
+  const max = Math.max(...all.map(o => o.n)); phiTo = phi + all.filter(o => o.n >= max * .93).sort((a, b) => Math.abs(a.d) - Math.abs(b.d))[0].d;
+}
+
+// ================================================================ ちぎる
+function pickStep() {
+  const m = mode, e = m.eye; m.tension = clamp(Math.hypot(ptr.x - m.x, ptr.y - m.y) / stage.pxPerUnit / .4, 0, 1);
+  if (m.tension < 1) return;
+  e.state = PEELED; e.no = pickNo++; left--; groove.pluck(e, C.pluckDepth); snd.play('poko' + e.n % 5); buzz(22); drip(e.pos, 7, 1);
+  ropeNow = { ids: [e], p: 1, acc: 0, held: true, done: true, head: e.pos.clone(), age: 0, side: 1, x: m.x, y: m.y }; ropes.push(ropeNow); if (ropes.length > 16) ropes.shift();
+  mode = { type: 'held' }; phiTo = null; if (!left) finale(); else faceRest(); refresh();
+}
+
+/** 葉、底、落ちる皮を置く */
+function poseParts(dt) {
+  for (const c of caps) {
+    const g = c.dir > 0 ? stage.crown : stage.base; g.visible = c.on || c.y > -6 && c.vz > 0;
+    if (!g.visible) continue;
+    if (c.on) { c.a = phi; g.rotation.set(0, phi, mode?.type === 'cut' && mode.cap === c ? .05 * mode.p : 0); g.position.set(0, c.dir * HALF + lift, 0); continue; }
+    c.vy -= 9 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; g.rotation.z += c.turn * dt; g.position.set(c.x, c.dir * HALF + c.y + .27, c.z); stir(.1);
+  }
+  if (phase !== 'top' && !final && screen !== 'result' && lift > 0) { lift = Math.max(0, lift - dt * 2.4); if (!lift) { snd.play('thud'); buzz(12); } stir(.1); }
+  for (let i = 0; i < 26; i++) {
+    const c = chips[i]; if (!c || c.life <= 0) { mat.makeScale(1e-5, 1e-5, 1e-5); stage.chipMesh.setMatrixAt(i, mat); continue; }
+    c.life -= dt; c.v.y -= 8 * dt; c.p.addScaledVector(c.v, dt); c.r += c.w * dt; if (c.p.y < FLOOR && c.v.y < 0) { c.p.y = FLOOR; c.v.set(0, 0, 0); c.w = 0; }
+    vy.set(Math.sin(c.r) * .4, Math.cos(c.r), Math.sin(c.r)).normalize(); vz.set(Math.sin(c.a), 0, Math.cos(c.a)); vx.crossVectors(vy, vz).normalize(); vz.crossVectors(vx, vy);
+    const q = Math.min(1, c.life * 3); mat.makeBasis(vx, vy, vz).scale(tmp2.setScalar(q)); mat.setPosition(c.p); stage.chipMesh.setMatrixAt(i, mat); stir(.1);
+  }
+}
+
 // ================================================================ 彫る
 function beginCarve(e, f, dir) {
   const s = stage.toScreen(e.theta + phi, e.y);
   reveal.w = families.map(o => o === f ? 1 : 0);
-  mode = { type: 'carve', eye: e, f, dir, ox: s.x - ptr.x0, oy: s.y - ptr.y0, x: s.x, y: s.y, extra: s.x - hold(s.x), theta: e.theta, h: e.y, speed: 0, off: false, touched: new Set() };
+  const guide = mode.guide;
+  mode = { type: 'carve', guide, slack: s.x - hold(s.x, 0), opened: false, world: e.theta + phi, run: 0, bad: 0, seed: Math.random() * 99, eye: e, f, dir, ox: s.x - ptr.x0, oy: s.y - ptr.y0, x: s.x, y: s.y, extra: s.x - hold(s.x, 0), theta: e.theta, h: e.y, speed: 0, off: false, touched: new Set() };
   cutAt(e.theta, e.y, 1); refresh();
 }
 /** 指が横へ離れても、刃は正面から離れない */
-function hold(x) {
-  const c = innerWidth / 2, u = (x - c) / stage.pxPerUnit, a = Math.abs(u), k = C.frontHold;
-  return a <= k ? x : c + Math.sign(u) * stage.pxPerUnit * (k + .15 * (1 - Math.exp((k - a) / .15)));
+function hold(x, slack) {
+  const c = innerWidth / 2, k = C.frontHold * stage.pxPerUnit;
+  return clamp(x - slack, c - k, c + k);
 }
 function carveStep(dt) {
   const m = mode, f = m.f, travel = Math.hypot(ptr.x - ptr.x0, ptr.y - ptr.y0), k = smooth(0, 90, travel);
   // 端の方から彫り始めた時は、実を回して刃を正面へ運ぶ
   const w0 = stage.surface(m.x, m.y).theta, ease = m.extra * (1 - Math.exp(-5 * dt)); m.extra -= ease; m.x -= ease;
-  phi += stage.surface(m.x, m.y).theta - w0;
-  const tx = hold(ptr.x + m.ox * (1 - k) + m.dir.x * C.bladeLeadPx * k) + m.extra, ty = ptr.y + m.oy * (1 - k) + m.dir.y * C.bladeLeadPx * k;
+  const turned = stage.surface(m.x, m.y).theta - w0; phi += turned; m.world += turned;
+  // 行き過ぎた分は覚えておき、指を戻したらすぐ刃も戻るようにする
+  const wish = ptr.x + m.ox * (1 - k) + m.dir.x * C.bladeLeadPx * k, held = hold(wish, m.slack), shove = (wish - held - m.slack) / stage.pxPerUnit * m.guide.push; m.slack = wish - held;
+  const tx = held + m.extra, ty = ptr.y + m.oy * (1 - k) + m.dir.y * C.bladeLeadPx * k;
   const a = 1 - Math.exp(-dt / C.fingerSmooth), gx = (tx - m.x) * a, gy = (ty - m.y) * a;
   const steps = Math.max(1, Math.ceil(Math.hypot(gx, gy) / (stage.pxPerUnit * .04)));
   const slice = clamp(realDt, .001, .25) / steps; let h; // 速さは実際の時間で測る（遅い端末でも同じ判定にする）
   for (let i = 0; i < steps && mode === m; i++) {
-    m.x += gx / steps; m.y += gy / steps;
+    m.x += gx / steps; m.y += gy / steps; phi -= shove / steps;
     h = stage.surface(m.x, m.y);
-    const y = clamp(h.y, -HALF - .05, HALF + .05), adv = f.slope * (y - m.h);
+    const y = clamp(h.y, -HALF - .05, HALF + .05), adv = along(f, m.h, y);
     // 指が正面から離れるほど、指のかわりに実が回って進む
     const ahead = h.theta * Math.sign(adv);
-    phi -= adv * smooth(-.25, C.frontAngle, ahead);
+    // 彫り始めは、指が自分で横へ進んだ分を引く（引かないと二重に進んで行き過ぎる）
+    const own = m.opened ? 0 : clamp((h.theta - m.world) * Math.sign(adv), 0, Math.abs(adv)) * Math.sign(adv);
+    m.world = h.theta; if (m.guide.drift && (Math.abs(m.slack) > 1 || m.run > 1.8)) m.opened = true; // 光がない時は、ここから先は自分で合わせる
+    phi -= (adv - own) * smooth(-.25, C.frontAngle, ahead);
     let th = h.theta - phi, ds = surfaceDist(th, y, m.theta, m.h);
     const err = pathError(th, y, m.eye, f);
-    if (Math.abs(err) < .6) { const fix = err * (1 - Math.exp(-ds / C.settle)); phi += fix; th -= fix; }
+    m.run += ds;
+    // 光る道がない時は、刃が少しずつ流れる。目を見て、指で合わせる
+    const flow = m.guide.drift * Math.min(1, m.run) * (Math.sin(m.run * 1.15 + m.seed) + .5 * Math.sin(m.run * .47 + m.seed * 2.3)) / 1.2 * G.s * ds / f.sin / radiusAt(y);
+    const fix = (Math.abs(err) < .6 ? err * (1 - Math.exp(-ds / (m.guide.settle * Math.min(1, G.s) * (kind.bend ? .4 : 1)))) : 0) + flow; phi += fix; th -= fix;
     ds = surfaceDist(th, y, m.theta, m.h);
     m.speed += (ds / slice - m.speed) * (1 - Math.exp(-slice / .07));
-    m.off = Math.abs(pathError(th, y, m.eye, f)) * f.sin > C.weakWidth * .8;
+    m.off = Math.abs(pathError(th, y, m.eye, f)) * f.sin > G.weakWidth * .8;
     const deep = 1 - .72 * smooth(C.fastSpeed, C.tooFastSpeed, m.speed);
     const n = Math.max(1, Math.ceil(ds / .028)), dT = wrap(th - m.theta), t0 = m.theta, y0 = m.h;
     for (let j = 1; j <= n && mode === m; j++) cutAt(t0 + dT * j / n, y0 + (y - y0) * j / n, deep);
@@ -197,14 +312,14 @@ function carveStep(dt) {
 }
 function cutAt(theta, y, deep) {
   const m = mode, f = m.f;
-  groove.stamp(theta, y, C.grooveHalfWidth * (m.off ? 1.15 : 1), C.grooveDepth * deep * (m.off ? C.gouge : 1));
+  groove.stamp(theta, y, G.grooveHalfWidth * (m.off ? 1.15 : 1), G.grooveDepth * deep * (m.off ? C.gouge : 1));
   for (const e of eyes) {
     if (Math.abs(e.y - y) > .3 || e.state === PEELED || (e.state === LOOSE && !e.weak)) continue;
     const mine = (e.n - m.eye.n) % f.k === 0, d = surfaceDist(theta, y, e.theta, e.y);
-    if (d < C.hitWidth * (mine ? 1 : .55) && deep > .55) loosen(e, f, false);
+    if (d < G.hitWidth * (mine ? 1 : .55) && deep > .55) loosen(e, f, false);
     else if (mine && e.state === ROOTED) {
-      if (d < C.weakWidth) { e.near = true; m.touched.add(e); }
-      else if (e.near && d > C.weakWidth + .03) loosen(e, f, true);
+      if (d < G.weakWidth) { e.near = true; m.touched.add(e); }
+      else if (e.near && d > G.weakWidth + .03) loosen(e, f, true);
     }
   }
   // 1本つながったら、指を離さずそのまま引ける
@@ -214,7 +329,11 @@ function cutAt(theta, y, deep) {
   }
 }
 function endCarve() {
+  const m = mode;
   for (const e of mode.touched) if (e.state === ROOTED && e.near) loosen(e, mode.f, true);
+  // しくじりが続いたら、次に触れた時だけ道を光らせる
+  const bad = [...m.touched].some(e => e.weak) || m.run > .5 && lineOf(m.eye.n, m.f.k).some(n => { const e = eyes[n]; return e.state === ROOTED && (e.y - m.eye.y) * (e.y - m.h) < 0; });
+  if (m.run > .5) { misses = bad ? misses + 1 : 0; if (!bad && !m.guide.show) reads++; }
   snd.carve(0); stage.knife.visible = false; reveal = null;
 }
 
@@ -240,14 +359,14 @@ function peelStep(r, dt) {
   if (!r.done || r.held) r.head.lerp(tmp, 1 - Math.exp(-14 * dt));
   if (r.done) return;
   const pull = r.held && ptr ? clamp(Math.hypot(ptr.x - r.x, ptr.y - r.y) / stage.pxPerUnit / 1.6, 0, 1) : .5;
-  r.acc += dt * (C.peelSlow + (C.peelFast - C.peelSlow) * pull) * smooth(-.1, .35, r.age);
+  r.acc += dt * (C.chainSlow + (C.chainFast - C.chainSlow) * pull) * smooth(-.1, .35, r.age);
   while (r.acc >= 1 && !r.done) {
     r.acc--; const e = r.ids[r.p];
     if (e.weak) { // 浅い所で切れる。その目は、実に残る
       unlink(e); Object.assign(e, { state: ROOTED, weak: false, fam: null, near: false }); snd.play('snap'); buzz(25); finishRope(r); break;
     }
-    e.state = PEELED; left--; r.p++;
-    groove.stamp(e.theta, e.y, .1, C.grooveDepth * 1.12);
+    e.state = PEELED; e.no = chains; left--; r.p++; used[e.fam.k] = (used[e.fam.k] || 0) + 1;
+    groove.stamp(e.theta, e.y, .1 * G.s, G.grooveDepth * 1.12);
     snd.play('peel', Math.min(23, r.p - 1)); buzz(5); drip(e.pos, 6, 1);
     $('remain').textContent = fmt(t.remain, { n: left });
     if (r.p === n) { snd.play('free'); buzz(18); finishRope(r); }
@@ -256,7 +375,8 @@ function peelStep(r, dt) {
   if (!r.done) phi += wrap(-r.ids[r.p].theta - phi) * (1 - Math.exp(-9 * dt));
 }
 function finishRope(r) {
-  r.done = true; r.doneAt = clock; r.size = r.p;
+  r.done = true; r.doneAt = clock; r.size = r.p; best = Math.max(best, r.p);
+  if (r.p >= C.chainCounts) { skill++; store.set('skill', skill); }
   // 切れた先は、別の鎖として実に残る
   const rest = r.ids[r.p]; if (rest && r.p) { const last = r.ids[r.p - 1]; if (last.above === rest) { last.above = rest.below = null; } else if (last.below === rest) { last.below = rest.above = null; } }
   r.ids = r.ids.slice(0, r.p);
@@ -313,79 +433,109 @@ function finale() {
   if (final) return;
   let to = 0;
   if (left) { faceRest(); to = wrap(phiTo - phi); phiTo = null; }
-  final = { at: clock + (left ? .2 : .9), from: null, turn: TAU + to, sounded: false };
+  final = { q: left ? -.2 : -.9, rate: 1, from: null, turn: TAU + to, k: 0, shown: 0 };
   reveal = null;
   setTimeout(() => { if (final && screen === 'play') { ptr = null; mode = null; if (ropeNow) { ropeNow.held = false; ropeNow = null; } show('final'); } }, left ? 0 : 900);
 }
-function finalStep() {
-  const q = (clock - final.at) / C.finalSpinSeconds; stir();
-  if (q < 0) return;
-  if (final.from === null) { final.from = phi; snd.play('finale'); }
-  const s = clamp(q, 0, 1); phi = final.from + final.turn * (s * s * (3 - 2 * s));
-  stage.U.uFlow.value = -HALF - .3 + (2 * HALF + 2) * s;
-  if (q >= 1) { const l = left; final = null; stage.U.uFlow.value = -9; result(l); }
+/** 数える道：いちばん多くはがした向き。1本もはがしていなければ数えない */
+const countK = () => kind.pluck ? (left < eyes.length ? families[1].k : 0) : +Object.keys(used).sort((a, b) => used[b] - used[a])[0] || 0;
+function finalStep(dt) {
+  const f = final, U = stage.U; f.q += dt * f.rate; stir();
+  if (f.q < 0) return;
+  if (f.from === null) { f.from = phi; snd.play('finale'); f.k = countK(); const c = caps[0]; if (c.on) flyCap(c, 1); }
+  const s = clamp(f.q / C.finalSpinSeconds, 0, 1); phi = f.from + f.turn * (s * s * (3 - 2 * s));
+  U.uFlow.value = -HALF - .3 + (2 * HALF + 2) * s;
+  // 側面が開いて、真上から見た渦になる
+  open = smooth(C.finalSpinSeconds, C.finalSpinSeconds + C.openSeconds, f.q); tilt = open * 1.4; lift = open * .36;
+  const n = (f.q - C.finalSpinSeconds - C.openSeconds) / C.countSeconds;
+  if (n > 0 && f.k) { // 道を1本ずつ光らせて数える
+    const e = eyes[0], fam = families.find(o => o.k === f.k), c = Math.min(f.k, n * f.k); U.uCount.value.set(f.k, fam.slope, c, 1); U.uCountAt.value.set(e.theta, e.y);
+    if (Math.ceil(c) > f.shown) { f.shown = Math.ceil(c); $('count').textContent = f.shown; snd.play('eye', Math.min(23, f.shown - 1)); }
+    if (n >= 1 && !f.said) { f.said = true; $('count').textContent = fmt(t.count, { n: f.k }); snd.play('free'); buzz(20); }
+  }
+  if (n >= (f.k ? 1.35 : .1)) { const l = left; final = null; U.uFlow.value = -9; result(l); }
 }
 function result(n) {
   const words = n ? fmt(n === 1 ? t.left[0] : t.left.at(-1), { n }) : t.clean;
   // 日本語は、読点の所だけで折り返す
   $('message').replaceChildren(...(lang === 'ja' ? words.split(/(?<=、)/) : [words]).map(w => { const s = document.createElement('span'); s.textContent = w; return s; }));
-  $('rFlesh').textContent = percent() + '%'; $('rMissed').textContent = n;
+  $('rFlesh').textContent = percent() + '%'; $('rMissed').textContent = n; $('rChain').textContent = best; $('rChain').parentNode.hidden = !!kind.pluck;
   show('result');
 }
 const percent = () => Math.round(groove.remaining * 100);
 
 // ================================================================ 画面へ反映
-let tmp, tmp2, vx, vy, vz, mat, col;
-const drops = []; let dropAt = 0;
+let tmp, tmp2, vx, vy, vz, vn, mat, turned, col;
+const drops = []; let dropAt = 0, seen = 0;
 function drip(p, n, dt) {
   if (dt < 1 && Math.random() > dt * 40) return;
   for (let i = 0; i < n; i++) drops[dropAt++ % 40] = { p: p.clone(), v: new V3((Math.random() - .5) * 2, Math.random() * 1.8 + .4, 1 + Math.random() * 1.4), life: .7 };
 }
-function place(out, theta, y, lift) { const r = radiusAt(y) + lift; return out.set(Math.sin(theta) * r, y, Math.cos(theta) * r); }
+function place(out, theta, y, up) {
+  let r = radiusAt(y) + up, h = y;
+  if (open) { const a = open * Math.PI / 2, d = discAt(y); r = radiusAt(y) * (1 - open) + d * open + up * Math.cos(a); h = y * (1 - open) + up * Math.sin(a); }
+  return lean(out.set(Math.sin(theta) * r, h, Math.cos(theta) * r), lift);
+}
+/** 渦に開く時、実をこちらへ倒す */
+function lean(v, up = 0) { const c = Math.cos(tilt), q = Math.sin(tilt), y = v.y, z = v.z; v.y = y * c - z * q + up; v.z = y * q + z * c; return v; }
 
 function pose(dt) {
   const { eyeMesh, plugMesh, blobMesh, linkMesh, dropMesh, U } = stage, zero = 1e-5;
   // 光る道
+  if (reveal && reveal.show !== Infinity) { reveal.age = (reveal.age || 0) + dt; if (reveal.age > reveal.show) reveal.vis = Math.max(0, reveal.vis - dt * 2.2); stir(.1); }
   if (reveal) { reveal.reach += dt * 5.5; fade = Math.min(1, fade + dt * 9); U.uPathY.value.setScalar(reveal.eye.y); } else fade = Math.max(0, fade - dt * 5);
   if (fade > 0) stir(.1);
-  U.uDim.value = fade * (mode?.type === 'carve' ? .1 : .3); U.uPale.value = +pale;
-  if (reveal) { U.uReach.value = reveal.reach; families.forEach((f, i) => { const q = U.uPath.value[i]; q.set(reveal.eye.theta, reveal.eye.y, f.slope, q.w + (reveal.w[i] - q.w) * (1 - Math.exp(-14 * dt))); }); }
+  U.uDim.value = fade * (seen = reveal ? reveal.vis : Math.min(seen, fade)) * (mode?.type === 'carve' ? .1 : .3); U.uPale.value = +pale;
+  if (reveal) { U.uReach.value = reveal.reach; families.forEach((f, i) => { const q = U.uPath.value[i]; q.set(reveal.eye.theta, reveal.eye.y, f.slope, q.w + (reveal.w[i] * reveal.vis - q.w) * (1 - Math.exp(-14 * dt))); }); }
   else for (const q of U.uPath.value) q.w = Math.min(q.w, fade);
 
   const ready = !mode || mode.type === 'pull';
   for (const e of eyes) {
     let s = 1;
     if (e.state !== PEELED) {
-      const th = e.theta + phi, age = clock - e.bornAt; let lift = 0;
+      const th = e.theta + phi, age = clock - e.bornAt; let up = 0;
       if (e.state === LOOSE) {
-        lift = (e.weak ? .025 : .06) * (1 + 1.6 * Math.exp(-age * 7) * Math.cos(age * 26)) * Math.min(1, age * 14);
+        up = (e.weak ? .025 : .06) * (1 + 1.6 * Math.exp(-age * 7) * Math.cos(age * 26)) * Math.min(1, age * 14);
         if (age < 1) stir(.1);
         // 引ける端は、小さくゆれて知らせる
-        if (ready && (!e.above || !e.below) && chains < 3 && lineReady(e)) { lift += .035 * (1 + Math.sin(clock * 7)); stir(.1); }
-        if (mode?.type === 'pull' && !ropeNow) { const i = mode.chain.indexOf(e); if (i >= 0) lift += .16 * (mode.tension || 0) * Math.max(0, 1 - i / 3); }
+        if (ready && (!e.above || !e.below) && chains < 3 && lineReady(e)) { up += .035 * (1 + Math.sin(clock * 7)); stir(.1); }
+        if (mode?.type === 'pull' && !ropeNow) { const i = mode.chain.indexOf(e); if (i >= 0) up += .16 * (mode.tension || 0) * Math.max(0, 1 - i / 3); }
       }
-      if (!e.pos) { e.pos = new V3(); e.prev = new V3(); e.up = new V3(); }
-      place(e.pos, th, e.y, lift); e.prev.copy(e.pos);
+      if (mode?.type === 'pick' && mode.eye === e) up = .04 + .2 * mode.tension;
+      place(e.pos, th, e.y, up); e.prev.copy(e.pos);
       e.up.set(Math.sin(th), (radiusAt(e.y - .01) - radiusAt(e.y + .01)) / .02, Math.cos(th)).normalize();
+      if (open) { const a = open * Math.PI / 2, c = Math.cos(a); lean(e.up.set(Math.sin(th) * c, Math.sin(a), Math.cos(th) * c)); }
       vz.set(Math.cos(th), 0, -Math.sin(th));
       if (e.weak) { e.up.addScaledVector(vz, .35).normalize(); }
       vx.crossVectors(vz, e.up).normalize(); vz.crossVectors(e.up, vx);
-      s = 1 - .12 * Math.abs(e.y / HALF) ** 4;
+      s = (1 - .12 * Math.abs(e.y / HALF) ** 4) * (1 - open + open * discAt(e.y));
     } else {
       vx.set(0, .5, 1).sub(e.up).multiplyScalar(Math.min(1, dt * 3)); e.up.add(vx).normalize();
       vz.set(1, 0, 0).addScaledVector(e.up, -e.up.x).normalize(); vx.crossVectors(vz, e.up);
     }
+    // 古い鎖は小さくなって消える（台の上が埋まらないように）
+    e.old = e.state === PEELED && !kind.pluck && chains - e.no >= C.keepChains ? Math.max(1e-4, (e.old ?? 1) - dt * 1.5) : 1; s *= e.old; if (e.old < 1 && e.old > .001) stir(.1);
     // 1つずつ向きと大きさを変える
-    const c = Math.cos(e.n * 1.7), q = Math.sin(e.n * 1.7); tmp.copy(vz).multiplyScalar(c).addScaledVector(vx, q); vx.multiplyScalar(c).addScaledVector(vz, -q);
-    const size = s * (.92 + .16 * ((e.n * .618) % 1));
-    mat.makeBasis(tmp, e.up, vx).scale(tmp2.setScalar(size)); mat.setPosition(e.pos); eyeMesh.setMatrixAt(e.n, mat);
-    if (e.state === ROOTED) mat.makeScale(zero, zero, zero); plugMesh.setMatrixAt(e.n, mat);
+    const angle = kind.pluck ? 0 : e.n * 1.7, c = Math.cos(angle), q = Math.sin(angle); tmp.copy(vz).multiplyScalar(c).addScaledVector(vx, q); vx.multiplyScalar(c).addScaledVector(vz, -q);
+    const size = s * G.s * (.92 + .16 * ((e.n * .618) % 1)), hidden = kind.pluck || (e.state === ROOTED && groove.skin > 0 && groove.rindAt(e.theta, e.y) > .5); // 皮の下の目は見えない
+    mat.makeBasis(tmp, e.up, vx).scale(tmp2.setScalar(size)); mat.setPosition(e.pos); turned.copy(mat);
+    if (kind.pluck) { // ちぎったつぶ。古いものから、うすれて消える
+      const old = e.state === PEELED ? clamp(1 - (pickNo - e.no - 12) / 3, zero, 1) : mode?.type === 'pick' && mode.eye === e ? 1 : zero;
+      mat.makeBasis(vx, e.up, vz).scale(tmp2.setScalar(old)); mat.setPosition(e.pos); stage.pieceMesh.setMatrixAt(e.n, mat);
+    }
+    if (hidden) mat.makeScale(zero, zero, zero);
+    eyeMesh.setMatrixAt(e.n, mat);
+    const thorn = hidden && e.state === ROOTED && !(mode?.type === 'pick' && mode.eye === e);
+    if (thorn) { vn.copy(e.up).multiplyScalar(.5); vn.y -= .55; vn.normalize(); vx.crossVectors(vn, vz).normalize(); const q = Math.min(1, .7 + G.s * .3) * s; mat.makeBasis(vx, vn, tmp.crossVectors(vx, vn)).scale(tmp2.setScalar(q)); mat.setPosition(tmp.copy(e.pos).addScaledVector(e.up, .075 * s)); } else mat.makeScale(zero, zero, zero);
+    stage.bractMesh.setMatrixAt(e.n, mat);
+    if (e.state === ROOTED || kind.pluck) mat.makeScale(zero, zero, zero); else mat.copy(turned); plugMesh.setMatrixAt(e.n, mat);
     // 台に落ちる影。高いほど、うすく広く
     const high = e.pos.y - stage.TABLE - .1;
-    if (e.state === PEELED && high < 1.6) { const w = .34 + high * .25; mat.makeScale(w, 1, w); mat.setPosition(e.pos.x - stage.SUN.x / stage.SUN.y * (high + .08), stage.TABLE + .006 - high * .001, e.pos.z - stage.SUN.z / stage.SUN.y * (high + .08)); } else mat.makeScale(zero, zero, zero);
+    if (e.state === PEELED && high < 1.6) { const w = (.34 + high * .25) * (kind.pluck ? 1.5 * clamp(1 - (pickNo - e.no - 12) / 3, zero, 1) : G.s * e.old); mat.makeScale(w, 1, w); mat.setPosition(e.pos.x - stage.SUN.x / stage.SUN.y * (high + .08), stage.TABLE + .006 - high * .001, e.pos.z - stage.SUN.z / stage.SUN.y * (high + .08)); } else mat.makeScale(zero, zero, zero);
     blobMesh.setMatrixAt(e.n, mat);
     let g = 0;
-    if (reveal && e.state === ROOTED) reveal.fams.forEach((f, i) => { if ((e.n - reveal.eye.n) % f.k === 0 && Math.abs(e.y - reveal.eye.y) < reveal.reach) g = Math.max(g, reveal.w[i]); });
+    if (reveal && e.state === ROOTED) reveal.fams.forEach((f, i) => { if ((e.n - reveal.eye.n) % f.k === 0 && Math.abs(e.y - reveal.eye.y) < reveal.reach) g = Math.max(g, reveal.w[i] * reveal.vis); });
+    if (reveal && e === reveal.eye && e.state === ROOTED) g = Math.max(g, .8); // 触れた目だけは、いつも光る
     e.glow = (e.glow || 0) + (g - (e.glow || 0)) * (1 - Math.exp(-16 * dt));
     const b = 1 + e.glow * 2.2, dim = 1 - U.uDim.value * (1 - e.glow); col.setRGB(b * dim, b * .9 * dim, b * .7 * dim); eyeMesh.setColorAt(e.n, col);
   }
@@ -394,8 +544,10 @@ function pose(dt) {
     if (!b) { mat.makeScale(zero, zero, zero); linkMesh.setMatrixAt(a.n, mat); continue; }
     vx.subVectors(b.pos, a.pos); const l = vx.length() || 1e-4; vx.divideScalar(l);
     vy.addVectors(a.up, b.up); vy.addScaledVector(vx, -vy.dot(vx)).normalize(); vz.crossVectors(vx, vy);
-    const w = Math.min(1, .3 + (clock - a.linkAt) * 6); mat.makeBasis(vx, vy, vz).scale(tmp2.set(l, w, w)); mat.setPosition(a.pos); linkMesh.setMatrixAt(a.n, mat);
+    const w = Math.min(1, .3 + (clock - a.linkAt) * 6) * a.old; mat.makeBasis(vx, vy, vz).scale(tmp2.set(l, w * G.s, w * G.s)); mat.setPosition(a.pos); linkMesh.setMatrixAt(a.n, mat);
   }
+  U.uSkin.value = +(kind.pluck || phase === 'top' || phase === 'skin'); stage.bractMesh.visible = !!U.uSkin.value; stage.chipMesh.visible = chips.some(c => c.life > 0); linkMesh.visible = plugMesh.visible = !kind.pluck; stage.pieceMesh.visible = !!kind.pluck;
+  poseParts(dt);
   for (let i = 0; i < 40; i++) {
     const d = drops[i]; let s = zero;
     if (d && d.life > 0) { d.life -= dt; d.v.y -= 9 * dt; d.p.addScaledVector(d.v, dt); s = Math.max(zero, d.life * 1.3); stir(.1); }
@@ -418,19 +570,23 @@ function tick(dt, real = dt) {
   realDt = real;
   if (ptr && mode) {
     if (mode.type === 'carve') { carveStep(dt); stir(.3); }
+    else if (mode.type === 'cut') { cutStep(); stir(.3); }
+    else if (mode.type === 'skin') { skinStep(dt); stir(.3); }
+    else if (mode.type === 'pick') { pickStep(); stir(.3); }
+    else if (mode.type === 'held') stir(.3);
     else if (mode.type === 'pull') { pullStep(); stir(.3); }
     else if (mode.type === 'turn') { const d = (ptr.x - mode.x) / stage.pxPerUnit; mode.x = ptr.x; phi += d; spin = spin * .6 + d / dt * .4; stir(.3); }
   } else if (Math.abs(spin) > .02) { phi += spin * dt; spin *= Math.exp(-3.5 * dt); stir(.1); }
   if (phiTo !== null) { const d = phiTo - phi; phi += d * (1 - Math.exp(-4.5 * dt)); stir(.1); if (Math.abs(d) < .004) phiTo = null; }
-  if (final) finalStep();
+  if (final) finalStep(dt);
   for (const r of ropes) { peelStep(r, dt); ropePhysics(r, dt); }
   pose(dt);
-  stage.uploadGroove(groove); stage.render(phi);
+  stage.uploadGroove(groove); stage.render(phi, open, tilt, lift);
 }
 
 // ================================================================ ボタン
 function toast(s) { const e = $('toast'); e.textContent = s; e.classList.add('on'); setTimeout(() => e.classList.remove('on'), 1600); }
-function openBox(id) { $(id).showModal(); }
+function openBox(id) { $(id).showModal(); $(id).scrollTop = 0; } // 長い時も、上から読めるように
 function wire() {
   const cv = $('stage');
   cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', move);
@@ -443,23 +599,26 @@ function wire() {
   addEventListener('keydown', e => { if (document.querySelector('dialog[open]')) return; if (e.key === 'ArrowLeft') turn(-.4); if (e.key === 'ArrowRight') turn(.4); });
   document.querySelectorAll('.close').forEach(b => b.onclick = () => b.closest('dialog').close());
   document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
-  $('start').onclick = () => { snd.wake(); newFruit(); show('play'); };
+  const begin = v => { snd.wake(); $('setBox').close(); plucking = v; newFruit(); show('play'); };
+  $('start').onclick = () => begin(false); $('pluck').onclick = () => begin(true);
   $('how').onclick = () => openBox('howBox');
   $('langOpen').onclick = $('gear').onclick = () => { document.querySelector('#setBox .row').hidden = screen === 'title'; openBox('setBox'); };
   $('done').onclick = () => { snd.wake(); if (!final && !ropes.some(r => !r.done)) finale(); };
-  $('again').onclick = $('restart').onclick = () => { snd.wake(); $('setBox').close(); newFruit(); show('play'); };
-  $('home').onclick = () => { $('setBox').close(); newFruit(); show('title'); };
+  $('restart').onclick = () => begin(plucking);
+  $('again').onclick = () => { no++; store.set('no', no); begin(plucking); }; // 次の実は、大きさや形、巻く向きが変わる
+  $('home').onclick = () => { $('setBox').close(); plucking = false; newFruit(true); show('title'); };
   $('optSound').onchange = e => { snd.setSound(e.target.checked); store.set('sound', +e.target.checked); };
   $('optPale').onchange = e => { setPale(e.target.checked); store.set('pale', +pale); };
+  $('optGuide').onchange = e => { guideMode = e.target.value; misses = 0; store.set('guide', guideMode); refresh(); };
   $('optLang').onchange = e => { store.set('lang', e.target.value); setLang(e.target.value); };
   $('share').onclick = share;
 }
 function setPale(v) { pale = v; stage.setPale(v); stir(); }
 async function share() {
   const url = 'https://techgymjp.github.io/pineapple/' + (lang === 'ja' ? '' : lang + '/');
-  const words = fmt(t.shareText, { p: percent(), n: left }) + ' #techgym';
+  const words = (kind.pluck ? fmt(t.sharePluck, { n: eyes.length - left }) : fmt(t.shareText, { p: percent(), n: left }) + (best ? ` ${t.chain}: ${best}` : '')) + ' #techgym';
   if (LITE && navigator.share) { try { await navigator.share({ text: words, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-  open('https://x.com/intent/post?text=' + encodeURIComponent(words) + '&url=' + encodeURIComponent(url), '_blank', 'noopener');
+  window.open('https://x.com/intent/post?text=' + encodeURIComponent(words) + '&url=' + encodeURIComponent(url), '_blank', 'noopener');
 }
 
 // ================================================================ 始まり
@@ -469,20 +628,25 @@ async function boot() {
   setLang(root.hasAttribute('data-auto') ? (text[store.get('lang')] ? store.get('lang') : pick(navigator.languages || [navigator.language])) : root.lang);
   await new Promise(r => requestAnimationFrame(() => setTimeout(r))); // 先に題名を見せる
   try { stage = createStage($('stage')); } catch (e) { console.error(e); $('startText').textContent = t.noGL; return; }
-  V3 = stage.THREE.Vector3; [tmp, tmp2, vx, vy, vz] = Array.from({ length: 5 }, () => new V3()); mat = new stage.THREE.Matrix4(); col = new stage.THREE.Color();
+  V3 = stage.THREE.Vector3; [tmp, tmp2, vx, vy, vz, vn] = Array.from({ length: 6 }, () => new V3()); mat = new stage.THREE.Matrix4(); turned = new stage.THREE.Matrix4(); col = new stage.THREE.Color();
   if (store.get('sound') === '0') { $('optSound').checked = false; snd.setSound(false); }
-  newFruit(); stage.resize(); wire();
+  skill = +store.get('skill') || 0; if (['on', 'off'].includes(store.get('guide'))) $('optGuide').value = guideMode = store.get('guide');
+  no = +store.get('no') || 0; newFruit(true); stage.resize(); wire();
   if (store.get('pale') === '1') { $('optPale').checked = true; setPale(true); }
   tick(.016);
   await snd.prepare(p => { $('bar').style.transform = `scaleX(${p})`; });
-  loaded = true; $('start').disabled = false; $('startText').textContent = t.start;
+  loaded = true; $('start').disabled = $('pluck').disabled = false; $('startText').textContent = t.start;
   requestAnimationFrame(n => { last = drawn = n; frame(n); });
 }
 // 自動で遊んで確かめるための窓口（tools/play.mjs）
 window.__pine = {
-  get s() { return { screen, left, chains, phi, mode: mode?.type, off: mode?.off, speed: mode?.speed, percent: percent(), weak: eyes.filter(e => e.weak).length, loose: eyes.filter(e => e.state === LOOSE).length, ratio: stage.ratio, busy: ropes.some(r => !r.done), bx: mode?.x, by: mode?.y }; },
+  get s() { return { screen, left, chains, phi, mode: mode?.type, off: mode?.off, speed: mode?.speed, h: mode?.h, percent: percent(), skill, misses, phase, no, best, kind: kind.name, skin: groove.skin, k: countK(), vis: reveal?.vis, err: mode?.type === 'carve' ? pathError(mode.theta, mode.h, mode.eye, mode.f) * mode.f.sin : 0, weak: eyes.filter(e => e.weak).length, loose: eyes.filter(e => e.state === LOOSE).length, ratio: stage.ratio, busy: ropes.some(r => !r.done), bx: mode?.x, by: mode?.y }; },
   eyeAt: n => { const e = eyes[n], p = stage.toScreen(e.theta + phi, e.y); return { x: p.x, y: p.y, front: Math.cos(e.theta + phi), state: e.state, wx: Math.sin(e.theta + phi) }; },
-  ahead: (dy) => { const m = mode, y = m.h + dy, th = m.eye.theta + m.f.slope * (y - m.eye.y); const p = stage.toScreen(th + phi, clamp(y, -HALF, HALF)); return { x: p.x, y: p.y }; },
-  turnTo: v => { phi = v; stir(); }, groove, eyes, lineOf, families, stir, tick, get gl() { return stage.renderer; },
+  ahead: (dy) => { const m = mode, y = m.h + dy, th = m.eye.theta + along(m.f, m.eye.y, y); const p = stage.toScreen(th + phi, clamp(y, -HALF, HALF)); return { x: p.x, y: p.y }; },
+  /** 全部はがした後の姿にして、終わりの場面へ進む（tools/look.mjs） */
+  finishTest: k => { for (const e of eyes) e.state = PEELED; used = { [k]: left }; best = 19; left = 0; finale(); },
+  turnTo: v => { phi = v; stir(); }, groove, get eyes() { return eyes; }, lineOf, get families() { return families; }, stir, tick,
+  /** 番号の実を出す。skip なら、皮がむけた所から */
+  load: (n, skip = true, pluck = false) => { no = n; plucking = pluck; newFruit(skip); show('play'); }, setSkill: v => { skill = v; misses = 0; }, get gl() { return stage.renderer; },
 };
 boot();

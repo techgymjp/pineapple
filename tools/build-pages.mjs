@@ -9,7 +9,7 @@ const tpl = readFileSync('tools/template.html', 'utf8');
 const alt = LANGS.map(([l]) => `<link rel="alternate" hreflang="${l}" href="${at(l)}">`).join('\n') + `\n<link rel="alternate" hreflang="x-default" href="${ROOT}">`;
 for (const [l] of LANGS) {
   const t = text[l], v = { LANG: l, DIR: RTL.includes(l) ? 'rtl' : 'ltr', AUTO: l === 'ja' ? ' data-auto' : '', TITLE: esc(pageTitle(l)), NAME: esc(t.title), DESC: esc(t.desc),
-    BASE: l === 'ja' ? '' : '<base href="../">\n', URL: at(l), ALT: alt, ROOT, LOCALE: LOCALE[l], LOADING: esc(t.loading), HOW: esc(t.how) };
+    BASE: l === 'ja' ? '' : '<base href="../">\n', URL: at(l), ALT: alt, ROOT, LOCALE: LOCALE[l], LOADING: esc(t.loading), HOW: esc(t.how), PLUCK: esc(t.pluck) };
   if (l !== 'ja') mkdirSync(l, { recursive: true });
   writeFileSync(l === 'ja' ? 'index.html' : l + '/index.html', tpl.replace(/%([A-Z]+)%/g, (_, k) => v[k]));
 }

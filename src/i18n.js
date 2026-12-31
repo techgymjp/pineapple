@@ -1,6 +1,6 @@
 // 20言語の文言。{n} と {p} は数字に置き換わる。
 // left は [1個の時, それ以外]。1つだけなら、いつも同じ文。
-// 道の本数の話は、ここには書かない（遊んだ人が自分で気づくため）。
+// 道の本数の話は、遊ぶ前の文には書かない（遊んだ人が自分で気づくため）。
 export const LANGS = [
   ['ja', '日本語'], ['en', 'English'], ['es', 'Español'], ['pt', 'Português'], ['de', 'Deutsch'],
   ['fr', 'Français'], ['it', 'Italiano'], ['ko', '한국어'], ['zh-Hant', '繁體中文'], ['id', 'Bahasa Indonesia'],
@@ -13,7 +13,7 @@ const KEYS = ['title', 'desc', 'start', 'loading', 'how', 's1', 's2', 's3', 's4'
   'flesh', 'missed', 'left', 'clean', 'again', 'share', 'shareText', 'copied', 'noGL'];
 const T = {
 ja: ['パイナップル', '目の並びに隠れたらせんの道を見つけて、くるくる彫る。つながって取れるのが気持ちいい皮むきゲーム。', 'はじめる', '準備しています', '遊び方',
-  '茶色い目に触れると、道が光る', '光った道を1本、なぞって彫る', '彫り終えたら、端を引いてはがす', '速すぎると浅くなり、外れると実が減る', '実の外をなぞると、実が回る', 'マウスで操作。左右の矢印キーかホイールでも、実が回る', '閉じる',
+  '茶色い目に触れると、道が光る', '光った道を1本、な\u2060ぞ\u2060っ\u2060て彫る', '彫り終えたら、端を引いてはがす', '速すぎると浅くなり、外れると実が減る', '実の外をなぞると、実が回る', 'マウスで操作。左右の矢印キーかホイールでも、実が回る', '閉じる',
   '茶色い目に触れる', '光った道を、1本なぞる', '端を引いて、はがす', '実の外をなぞると、実が回る', 'のこり {n}', 'できあがり', '設定', '音', '目の色を薄くする', '言語', '最初からむく', 'タイトルへ',
   '残った実', '取り残した目', ['目が{n}つ、まだこちらを見ています'], 'もう、どの目も見ていません', 'もう1個むく', 'シェア', 'パイナップルを、らせんにむきました。残った実 {p}%、取り残した目 {n}。', 'コピーしました', 'この端末では3Dを表示できません'],
 en: ['Spiral Pineapple Peeling', 'Find the hidden spiral, carve along it, and lift out the eyes in one long chain. A satisfying pineapple peeling game.', 'Start', 'Getting ready', 'How to play',
@@ -87,15 +87,63 @@ ur: ['انناس کی چکردار چھلائی', 'آنکھوں کے درمیا�
 sw: ['Kumenya Nanasi kwa Mzunguko', 'Tafuta njia ya mzunguko iliyofichwa, chonga ukiifuata, kisha toa macho yote kwa mnyororo mmoja mrefu. Mchezo wa kuridhisha wa kumenya nanasi.', 'Anza', 'Inaandaa', 'Jinsi ya kucheza',
   'Gusa jicho la kahawia, njia zitawaka', 'Fuata njia moja inayowaka ili kuichonga', 'Ukimaliza, vuta ncha ili kuibandua', 'Haraka sana hukata juu juu. Nje ya njia hupoteza tunda', 'Buruta nje ya nanasi ili kulizungusha', 'Cheza kwa kipanya. Vitufe vya mshale wa kushoto na kulia au gurudumu pia huzungusha nanasi', 'Funga',
   'Gusa jicho la kahawia', 'Fuata njia moja inayowaka', 'Vuta ncha ili kuibandua', 'Buruta nje ya nanasi ili kulizungusha', 'Yamebaki {n}', 'Maliza', 'Mipangilio', 'Sauti', 'Rangi hafifu ya macho', 'Lugha', 'Anza upya', 'Skrini ya mwanzo',
-  'Tunda lililobaki', 'Macho yaliyosahaulika', ['Jicho {n} bado linakutazama', 'Macho {n} bado yanakutazama'], 'Hakuna jicho linalokutazama tena', 'Menya lingine', 'Shiriki', 'Nimemenya nanasi kwa mzunguko. Tunda lililobaki: {p}%. Macho yaliyosahaulika: {n}.', 'Imenakiliwa', 'Kifaa hiki hakiwezi kuonyesha picha za 3D'],
+  'Tunda lililobaki', 'Macho yaliyobaki', ['Jicho {n} bado linakutazama', 'Macho {n} bado yanakutazama'], 'Hakuna jicho linalokutazama tena', 'Menya lingine', 'Shiriki', 'Nimemenya nanasi kwa mzunguko. Tunda lililobaki: {p}%. Macho yaliyobaki: {n}.', 'Imenakiliwa', 'Kifaa hiki hakiwezi kuonyesha picha za 3D'],
 ta: ['சுழல் பாதையில் அன்னாசி உரித்தல்', 'கண்களுக்கிடையே மறைந்துள்ள சுழல் பாதையைக் கண்டுபிடித்து, அதன் வழியே செதுக்கி, கண்களை ஒரே நீளச் சங்கிலியாக எடுங்கள். மனதுக்கு இதமான அன்னாசி உரிக்கும் விளையாட்டு.', 'தொடங்கு', 'தயாராகிறது', 'விளையாடும் முறை',
   'பழுப்புக் கண்ணைத் தொட்டால் பாதைகள் ஒளிரும்', 'ஒளிரும் ஒரு பாதையைப் பின்தொடர்ந்து செதுக்குங்கள்', 'செதுக்கியதும் முனையை இழுத்துப் பிரியுங்கள்', 'மிக வேகமானால் ஆழம் குறையும். பாதை விலகினால் பழம் வீணாகும்', 'அன்னாசியைச் சுழற்ற அதன் வெளியே இழுக்கவும்', 'மவுஸால் விளையாடுங்கள். இடது வலது அம்பு விசைகள் அல்லது சக்கரத்தாலும் அன்னாசி சுழலும்', 'மூடு',
   'பழுப்புக் கண்ணைத் தொடுங்கள்', 'ஒளிரும் ஒரு பாதையைப் பின்தொடருங்கள்', 'முனையை இழுத்துப் பிரியுங்கள்', 'அன்னாசியைச் சுழற்ற அதன் வெளியே இழுக்கவும்', 'மீதம் {n}', 'முடிந்தது', 'அமைப்புகள்', 'ஒலி', 'கண்களின் நிறத்தை மங்கலாக்கு', 'மொழி', 'மீண்டும் தொடங்கு', 'முகப்புத் திரை',
   'மீதமுள்ள பழம்', 'விடுபட்ட கண்கள்', ['{n} கண் இன்னும் உங்களைப் பார்க்கிறது', '{n} கண்கள் இன்னும் உங்களைப் பார்க்கின்றன'], 'இனி எந்தக் கண்ணும் உங்களைப் பார்க்கவில்லை', 'இன்னொன்று உரி', 'பகிர்', 'அன்னாசியைச் சுழல் பாதையில் உரித்தேன். மீதமுள்ள பழம்: {p}%. விடுபட்ட கண்கள்: {n}.', 'நகலெடுக்கப்பட்டது', 'இந்தச் சாதனத்தில் 3D காட்சியைக் காட்ட முடியவில்லை'],
 };
+// 段階2：光る道の出し方
+const KEYS2 = ['s6', 'guide', 'gAuto', 'gOn', 'gOff', 'hRead'];
+const T2 = {
+"ja": ["慣れると光は消える。目の並びを見て、道を読む", "光る道", "慣れたら消す", "いつも出す", "出さない", "目の並びを見て、道を読む"],
+"en": ["The glow fades as you improve. Read the path from the eyes", "Glowing paths", "Fade as I improve", "Always show", "Never show", "Read the path from the eyes"],
+"es": ["La luz desaparece cuando mejoras. Lee el camino mirando los ojos", "Caminos iluminados", "Quitar al mejorar", "Mostrar siempre", "No mostrar", "Lee el camino mirando los ojos"],
+"pt": ["A luz some conforme você melhora. Leia o caminho pelos olhos", "Caminhos acesos", "Sumir ao melhorar", "Mostrar sempre", "Não mostrar", "Leia o caminho pelos olhos"],
+"de": ["Mit etwas Übung verschwindet das Leuchten. Lies den Weg an den Augen ab", "Leuchtende Wege", "Mit Übung ausblenden", "Immer zeigen", "Nie zeigen", "Lies den Weg an den Augen ab"],
+"fr": ["La lumière disparaît avec l’expérience. Lisez le chemin grâce aux yeux", "Chemins lumineux", "Effacer peu à peu", "Toujours afficher", "Ne pas afficher", "Lisez le chemin grâce aux yeux"],
+"it": ["La luce svanisce con la pratica. Leggi il percorso dagli occhi", "Percorsi luminosi", "Svaniscono con la pratica", "Mostra sempre", "Non mostrare", "Leggi il percorso dagli occhi"],
+"ko": ["익숙해지면 빛이 사라져요. 눈의 배열을 보고 길을 읽어요", "빛나는 길", "익숙해지면 숨기기", "항상 보기", "숨기기", "눈의 배열을 보고 길을 읽으세요"],
+"zh-Hant": ["熟練後光會消失。看著鳳梨眼的排列找出路", "發光的路", "熟練後消失", "一直顯示", "不顯示", "看著鳳梨眼的排列找出路"],
+"id": ["Cahaya hilang saat kamu makin mahir. Baca jalurnya dari susunan mata", "Jalur menyala", "Hilang saat mahir", "Selalu tampil", "Jangan tampilkan", "Baca jalurnya dari susunan mata"],
+"ru": ["С опытом свет исчезает. Находите дорожку по глазкам", "Светящиеся дорожки", "Убирать с опытом", "Всегда показывать", "Не показывать", "Найдите дорожку по глазкам"],
+"vi": ["Khi quen tay, ánh sáng sẽ biến mất. Hãy nhìn các mắt để đọc đường", "Đường sáng", "Ẩn khi đã quen", "Luôn hiện", "Không hiện", "Nhìn các mắt để đọc đường"],
+"tr": ["Ustalaştıkça ışık kaybolur. Yolu gözlerin dizilişinden oku", "Parlayan yollar", "Ustalaştıkça gizle", "Hep göster", "Gösterme", "Yolu gözlerin dizilişinden oku"],
+"th": ["เมื่อคล่องแล้วแสงจะหายไป ให้ดูแนวของตาเพื่ออ่านเส้นทาง", "เส้นทางเรืองแสง", "หายไปเมื่อคล่อง", "แสดงเสมอ", "ไม่แสดง", "ดูแนวของตาเพื่ออ่านเส้นทาง"],
+"ar": ["يختفي الضوء كلما تحسّنت. اقرأ المسار من ترتيب العيون", "المسارات المضيئة", "تختفي مع التمرّن", "إظهار دائمًا", "عدم الإظهار", "اقرأ المسار من ترتيب العيون"],
+"hi": ["अभ्यास होने पर रोशनी मिट जाती है। आँखों की कतार देखकर रास्ता पहचानें", "चमकते रास्ते", "अभ्यास होने पर हटाएँ", "हमेशा दिखाएँ", "न दिखाएँ", "आँखों की कतार देखकर रास्ता पहचानें"],
+"bn": ["অভ্যাস হলে আলো মিলিয়ে যায়। চোখের সারি দেখে পথ চিনুন", "আলোকিত পথ", "অভ্যাস হলে লুকান", "সব সময় দেখান", "দেখাবেন না", "চোখের সারি দেখে পথ চিনুন"],
+"ur": ["مہارت آنے پر روشنی غائب ہو جاتی ہے۔ آنکھوں کی قطار دیکھ کر راستہ پہچانیں", "چمکتے راستے", "مہارت پر چھپائیں", "ہمیشہ دکھائیں", "نہ دکھائیں", "آنکھوں کی قطار دیکھ کر راستہ پہچانیں"],
+"sw": ["Mwanga hutoweka unapozoea. Soma njia kwa kuangalia macho", "Njia zinazowaka", "Zifiche nikizoea", "Onyesha daima", "Usionyeshe", "Soma njia kwa kuangalia macho"],
+"ta": ["பழகியதும் ஒளி மறையும். கண்களின் வரிசையைப் பார்த்துப் பாதையை அறியுங்கள்", "ஒளிரும் பாதைகள்", "பழகியதும் மறை", "எப்போதும் காட்டு", "காட்டாதே", "கண்களின் வரிசையைப் பார்த்துப் பாதையை அறியுங்கள்"],
+};
+// 段階3と4：葉と皮、手でちぎる、渦の数（数は、遊び終わった後にだけ出る）
+const KEYS3 = ['pluck', 's0', 's7', 'hCut', 'hSkin', 'hPluck', 'chain', 'count', 'sharePluck'];
+const T3 = {
+"ja": ["手でちぎる", "葉と底を横に切り、皮を上から下へむく", "手でちぎる実は、つまんで1つずつ引き抜く", "葉と底を、横に切る", "皮を、上から下へむく", "1つつまんで、引き抜く", "いちばん長い鎖", "{n}本でした", "パイナップルを、手で{n}つぶ、ちぎりました。"],
+"en": ["Pull-Apart Pineapple", "Slice off the leaves and base, then peel from top to bottom", "Pull-apart fruit needs no knife. Pinch and pull each piece", "Slice sideways through the leaves and base", "Peel from top to bottom", "Pinch a piece and pull it out", "Longest chain", "Spirals: {n}", "Pieces I pulled off a pineapple by hand: {n}."],
+"es": ["Arrancar a mano", "Corta las hojas y la base, y pela de arriba abajo", "La piña de arrancar no necesita cuchillo. Pellizca y tira de cada trozo", "Corta de lado las hojas y la base", "Pela de arriba abajo", "Pellizca un trozo y tira", "Cadena más larga", "Espirales: {n}", "Trozos de piña que arranqué a mano: {n}."],
+"pt": ["Arrancar com a mão", "Corte as folhas e a base e descasque de cima para baixo", "O abacaxi de arrancar dispensa faca. Segure e puxe cada gomo", "Corte de lado as folhas e a base", "Descasque de cima para baixo", "Segure um gomo e puxe", "Maior corrente", "Espirais: {n}", "Gomos de abacaxi que arranquei com a mão: {n}."],
+"de": ["Von Hand zupfen", "Blätter und Boden abschneiden, dann von oben nach unten schälen", "Die Zupf-Ananas braucht kein Messer. Stück für Stück herausziehen", "Blätter und Boden quer abschneiden", "Von oben nach unten schälen", "Ein Stück greifen und herausziehen", "Längste Kette", "Spiralen: {n}", "Von Hand gezupfte Ananasstücke: {n}."],
+"fr": ["Détacher à la main", "Coupez les feuilles et la base, puis épluchez de haut en bas", "L’ananas à détacher se mange sans couteau. Pincez et tirez chaque morceau", "Coupez les feuilles et la base", "Épluchez de haut en bas", "Pincez un morceau et tirez", "Plus longue chaîne", "Spirales : {n}", "Morceaux d’ananas détachés à la main : {n}."],
+"it": ["Stacca a mano", "Taglia le foglie e la base, poi sbuccia dall’alto in basso", "L’ananas da staccare non vuole il coltello. Prendi e tira ogni pezzo", "Taglia di lato le foglie e la base", "Sbuccia dall’alto in basso", "Prendi un pezzo e tira", "Catena più lunga", "Spirali: {n}", "Pezzi di ananas staccati a mano: {n}."],
+"ko": ["손으로 뜯기", "잎과 밑동을 옆으로 자르고, 껍질을 위에서 아래로 벗겨요", "손으로 뜯는 파인애플은 칼이 필요 없어요. 하나씩 잡아당겨요", "잎과 밑동을 옆으로 자르세요", "껍질을 위에서 아래로 벗기세요", "한 알을 잡고 당기세요", "가장 긴 사슬", "나선: {n}줄", "파인애플을 손으로 뜯었어요. 뜯은 개수: {n}."],
+"zh-Hant": ["徒手剝鳳梨", "橫切葉子和底部，再由上往下削皮", "手撕鳳梨不用刀，捏住果粒一顆顆拔出來", "橫切葉子和底部", "由上往下削皮", "捏住一顆，拔出來", "最長的一串", "共有 {n} 條螺旋", "我徒手剝下了 {n} 顆鳳梨果粒。"],
+"id": ["Petik dengan Tangan", "Potong daun dan alasnya, lalu kupas dari atas ke bawah", "Nanas petik tidak perlu pisau. Cubit dan tarik satu per satu", "Potong daun dan alasnya ke samping", "Kupas dari atas ke bawah", "Cubit satu butir, lalu tarik", "Rantai terpanjang", "Jumlah spiral: {n}", "Butir nanas yang kupetik dengan tangan: {n}."],
+"ru": ["Разбирать руками", "Срежьте листья и дно, затем чистите сверху вниз", "Для ананаса, который разбирают руками, нож не нужен. Вытягивайте дольки по одной", "Срежьте листья и дно поперёк", "Чистите сверху вниз", "Возьмите дольку и потяните", "Самая длинная цепочка", "Спиралей: {n}", "Долек ананаса вынуто руками: {n}."],
+"vi": ["Tách bằng tay", "Cắt ngang lá và đáy, rồi gọt vỏ từ trên xuống", "Dứa tách tay không cần dao. Nắm và kéo từng múi", "Cắt ngang phần lá và đáy", "Gọt vỏ từ trên xuống", "Nắm một múi rồi kéo ra", "Chuỗi dài nhất", "Số đường xoắn: {n}", "Số múi dứa tôi đã tách bằng tay: {n}."],
+"tr": ["Elle Kopar", "Yaprakları ve tabanı kes, sonra yukarıdan aşağıya soy", "Elle koparılan ananas bıçak istemez. Her parçayı tutup çek", "Yaprakları ve tabanı yana doğru kes", "Yukarıdan aşağıya soy", "Bir parça tut ve çek", "En uzun zincir", "Sarmal sayısı: {n}", "Elle kopardığım ananas parçası: {n}."],
+"th": ["แกะด้วยมือ", "ตัดใบและก้นในแนวขวาง แล้วปอกเปลือกจากบนลงล่าง", "สับปะรดแกะมือไม่ต้องใช้มีด จับแล้วดึงทีละชิ้น", "ตัดใบและก้นในแนวขวาง", "ปอกเปลือกจากบนลงล่าง", "จับหนึ่งชิ้นแล้วดึงออก", "สายที่ยาวที่สุด", "มีเกลียว {n} เส้น", "แกะสับปะรดด้วยมือได้ {n} ชิ้น"],
+"ar": ["انزعها بيدك", "اقطع الأوراق والقاعدة، ثم قشّر من الأعلى إلى الأسفل", "الأناناس الذي يُنزع باليد لا يحتاج إلى سكين. أمسك كل قطعة واسحبها", "اقطع الأوراق والقاعدة بالعرض", "قشّر من الأعلى إلى الأسفل", "أمسك قطعة واسحبها", "أطول سلسلة", "عدد اللوالب: {n}", "عدد قطع الأناناس التي نزعتها بيدي: {n}."],
+"hi": ["हाथ से तोड़ें", "पत्ते और तला काटें, फिर ऊपर से नीचे छीलें", "हाथ से टूटने वाले अनानास में चाकू नहीं चाहिए। एक-एक टुकड़ा पकड़कर खींचें", "पत्ते और तले को आड़ा काटें", "ऊपर से नीचे छीलें", "एक टुकड़ा पकड़कर खींचें", "सबसे लंबी कड़ी", "घुमावदार रास्ते: {n}", "हाथ से तोड़े अनानास के टुकड़े: {n}."],
+"bn": ["হাতে ছিঁড়ে নিন", "পাতা আর তলা কেটে, ওপর থেকে নিচে খোসা ছাড়ান", "হাতে ছেঁড়া আনারসে ছুরি লাগে না। একটি করে কোয়া ধরে টানুন", "পাতা আর তলা আড়াআড়ি কাটুন", "ওপর থেকে নিচে খোসা ছাড়ান", "একটি কোয়া ধরে টানুন", "সবচেয়ে লম্বা শিকল", "প্যাঁচানো পথ: {n}", "হাতে ছেঁড়া আনারসের কোয়া: {n}."],
+"ur": ["ہاتھ سے توڑیں", "پتے اور پیندا کاٹیں، پھر اوپر سے نیچے چھیلیں", "ہاتھ سے ٹوٹنے والے انناس میں چھری نہیں چاہیے۔ ایک ایک ٹکڑا پکڑ کر کھینچیں", "پتے اور پیندا آڑا کاٹیں", "اوپر سے نیچے چھیلیں", "ایک ٹکڑا پکڑ کر کھینچیں", "سب سے لمبی زنجیر", "بل کھاتے راستے: {n}", "ہاتھ سے توڑے گئے انناس کے ٹکڑے: {n}."],
+"sw": ["Nyofoa kwa Mkono", "Kata majani na kitako, kisha menya kutoka juu hadi chini", "Nanasi la kunyofoa halihitaji kisu. Shika na uvute kipande kimoja kimoja", "Kata majani na kitako kwa upande", "Menya kutoka juu hadi chini", "Shika kipande kimoja, vuta", "Mnyororo mrefu zaidi", "Mizunguko: {n}", "Vipande vya nanasi nilivyonyofoa kwa mkono: {n}."],
+"ta": ["கையால் பிய்த்தல்", "இலைகளையும் அடியையும் வெட்டி, மேலிருந்து கீழாகத் தோலுரியுங்கள்", "கையால் பிய்க்கும் அன்னாசிக்குக் கத்தி வேண்டாம். ஒவ்வொரு துண்டாகப் பிடித்து இழுங்கள்", "இலைகளையும் அடியையும் குறுக்காக வெட்டுங்கள்", "மேலிருந்து கீழாகத் தோலுரியுங்கள்", "ஒரு துண்டைப் பிடித்து இழுங்கள்", "மிக நீளமான சங்கிலி", "சுழல் பாதைகள்: {n}", "கையால் பிய்த்த அன்னாசித் துண்டுகள்: {n}."],
+};
 export const text = Object.fromEntries(Object.entries(T).map(([l, a]) => {
   if (a.length !== KEYS.length) throw new Error(`${l}: ${a.length} / ${KEYS.length}`);
-  return [l, Object.fromEntries(a.map((v, i) => [KEYS[i], v]))];
+  return [l, Object.fromEntries([...a.map((v, i) => [KEYS[i], v]), ...T2[l].map((v, i) => [KEYS2[i], v]), ...T3[l].map((v, i) => [KEYS3[i], v])])];
 }));
 export const pageTitle = l => ({ ja: 'パイナップルの皮むき：らせんカットゲーム', en: 'Pineapple Peeling Game: Spiral', id: 'Game Kupas Nanas: Spiral' })[l] || text[l].title;
 /** 端末の言語から選ぶ。対応がなければ英語 */

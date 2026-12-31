@@ -37,6 +37,12 @@ export async function prepare(onProgress = () => {}) {
   make.reveal = [.7, d => [8, 10, 12].forEach((s, i) => tone(d, i * .045, hz(s), .5, .08))];
   make.snap = [.25, d => { burst(d, 0, 700, .12, .9); tone(d, 0, 95, .16, .4); }];
   make.free = [1, d => { burst(d, 0, 900, .1, .7); [10, 12, 14, 15].forEach((s, i) => tone(d, i * .06, hz(s), .7, .13)); }];
+  make.zaku = [.45, d => { burst(d, 0, 1900, .07, 1, .6); burst(d, .045, 900, .16, .9, .7); burst(d, .11, 2600, .12, .5); tone(d, .03, 120, .16, .35); }];
+  make.thud = [.3, d => { tone(d, 0, 82, .2, .6); burst(d, 0, 260, .09, .6); }];
+  // 「ポコッ」：下から上へすばやく上がる、丸い音
+  for (let s = 0; s < 5; s++) make['poko' + s] = [.32, d => {
+    let p = 0; const f0 = 150 + s * 22; for (let i = 0; i < .13 * RATE; i++) { const x = i / RATE; p += (f0 + f0 * 2.6 * Math.min(1, x / .07)) / RATE; d[i] += Math.sin(p * 2 * Math.PI) * .6 * Math.min(1, x / .003) * Math.exp(-x * 26); }
+    burst(d, 0, 1200, .03, .5); tone(d, .06, f0 * 3.6, .16, .12); }];
   make.finale = [7.5, d => { for (let i = 0; i < 20; i++) tone(d, i * .3, hz(i), 1.5, .11); }];
   make.noise = [1.5, d => { for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }];
 
