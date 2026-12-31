@@ -343,7 +343,7 @@ function drip(p, n, dt) {
 function place(out, theta, y, lift) { const r = radiusAt(y) + lift; return out.set(Math.sin(theta) * r, y, Math.cos(theta) * r); }
 
 function pose(dt) {
-  const { eyeMesh, linkMesh, dropMesh, U } = stage, zero = 1e-5;
+  const { eyeMesh, plugMesh, blobMesh, linkMesh, dropMesh, U } = stage, zero = 1e-5;
   // 光る道
   if (reveal) { reveal.reach += dt * 5.5; fade = Math.min(1, fade + dt * 9); U.uPathY.value.setScalar(reveal.eye.y); } else fade = Math.max(0, fade - dt * 5);
   if (fade > 0) stir(.1);
@@ -374,7 +374,15 @@ function pose(dt) {
       vx.set(0, .5, 1).sub(e.up).multiplyScalar(Math.min(1, dt * 3)); e.up.add(vx).normalize();
       vz.set(1, 0, 0).addScaledVector(e.up, -e.up.x).normalize(); vx.crossVectors(vz, e.up);
     }
-    mat.makeBasis(vz, e.up, vx).scale(tmp2.setScalar(s)); mat.setPosition(e.pos); eyeMesh.setMatrixAt(e.n, mat);
+    // 1つずつ向きと大きさを変える
+    const c = Math.cos(e.n * 1.7), q = Math.sin(e.n * 1.7); tmp.copy(vz).multiplyScalar(c).addScaledVector(vx, q); vx.multiplyScalar(c).addScaledVector(vz, -q);
+    const size = s * (.92 + .16 * ((e.n * .618) % 1));
+    mat.makeBasis(tmp, e.up, vx).scale(tmp2.setScalar(size)); mat.setPosition(e.pos); eyeMesh.setMatrixAt(e.n, mat);
+    if (e.state === ROOTED) mat.makeScale(zero, zero, zero); plugMesh.setMatrixAt(e.n, mat);
+    // 台に落ちる影。高いほど、うすく広く
+    const high = e.pos.y - stage.TABLE - .1;
+    if (e.state === PEELED && high < 1.6) { const w = .34 + high * .25; mat.makeScale(w, 1, w); mat.setPosition(e.pos.x - stage.SUN.x / stage.SUN.y * (high + .08), stage.TABLE + .006 - high * .001, e.pos.z - stage.SUN.z / stage.SUN.y * (high + .08)); } else mat.makeScale(zero, zero, zero);
+    blobMesh.setMatrixAt(e.n, mat);
     let g = 0;
     if (reveal && e.state === ROOTED) reveal.fams.forEach((f, i) => { if ((e.n - reveal.eye.n) % f.k === 0 && Math.abs(e.y - reveal.eye.y) < reveal.reach) g = Math.max(g, reveal.w[i]); });
     e.glow = (e.glow || 0) + (g - (e.glow || 0)) * (1 - Math.exp(-16 * dt));
@@ -426,7 +434,7 @@ function wire() {
   cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', move);
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('contextmenu', e => e.preventDefault());
-  addEventListener('resize', () => { stage.resize(); stir(); });
+  let sized; addEventListener('resize', () => { clearTimeout(sized); sized = setTimeout(() => { stage.resize(); stir(); }, 120); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) snd.hush(); else { snd.wake(); stir(); } });
   const turn = d => { if (screen === 'play' && !ptr) { phiTo = (phiTo ?? phi) + d; stir(); } };
   addEventListener('wheel', e => { if (!document.querySelector('dialog[open]')) turn(-(e.deltaY || e.deltaX) * .0025); }, { passive: true });
@@ -444,7 +452,7 @@ function wire() {
   $('optLang').onchange = e => { store.set('lang', e.target.value); setLang(e.target.value); };
   $('share').onclick = share;
 }
-function setPale(v) { pale = v; stage.eyeMesh.geometry.userData.setPale(v); stir(); }
+function setPale(v) { pale = v; stage.setPale(v); stir(); }
 async function share() {
   const url = 'https://techgymjp.github.io/pineapple/' + (lang === 'ja' ? '' : lang + '/');
   const words = fmt(t.shareText, { p: percent(), n: left }) + ' #techgym';
@@ -457,6 +465,7 @@ async function boot() {
   $('optLang').append(...LANGS.map(([c, n]) => new Option(n, c)));
   // 言語つきのURLはその言語。最初のURLは、前に選んだ言語か、端末の言語
   setLang(root.hasAttribute('data-auto') ? (text[store.get('lang')] ? store.get('lang') : pick(navigator.languages || [navigator.language])) : root.lang);
+  await new Promise(r => requestAnimationFrame(() => setTimeout(r))); // 先に題名を見せる
   try { stage = createStage($('stage')); } catch (e) { console.error(e); $('startText').textContent = t.noGL; return; }
   V3 = stage.THREE.Vector3; [tmp, tmp2, vx, vy, vz] = Array.from({ length: 5 }, () => new V3()); mat = new stage.THREE.Matrix4(); col = new stage.THREE.Color();
   if (store.get('sound') === '0') { $('optSound').checked = false; snd.setSound(false); }
@@ -472,6 +481,6 @@ window.__pine = {
   get s() { return { screen, left, chains, phi, mode: mode?.type, off: mode?.off, speed: mode?.speed, percent: percent(), weak: eyes.filter(e => e.weak).length, loose: eyes.filter(e => e.state === LOOSE).length, ratio: stage.ratio, busy: ropes.some(r => !r.done), bx: mode?.x, by: mode?.y }; },
   eyeAt: n => { const e = eyes[n], p = stage.toScreen(e.theta + phi, e.y); return { x: p.x, y: p.y, front: Math.cos(e.theta + phi), state: e.state, wx: Math.sin(e.theta + phi) }; },
   ahead: (dy) => { const m = mode, y = m.h + dy, th = m.eye.theta + m.f.slope * (y - m.eye.y); const p = stage.toScreen(th + phi, clamp(y, -HALF, HALF)); return { x: p.x, y: p.y }; },
-  turnTo: v => { phi = v; stir(); }, groove, eyes, lineOf, families, stir,
+  turnTo: v => { phi = v; stir(); }, groove, eyes, lineOf, families, stir, tick, get gl() { return stage.renderer; },
 };
 boot();
