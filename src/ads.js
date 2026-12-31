@@ -4,8 +4,8 @@ import * as snd from './sound.js';
 const UNITS = {
   // Google 公式のテスト用
   test: { inter: 'ca-app-pub-3940256099942544/1033173712', reward: 'ca-app-pub-3940256099942544/5224354917', banner: 'ca-app-pub-3940256099942544/9214589741' },
-  // AdMob で「パイナップル」の広告ユニットを作ったら、ここに入れる。空の種類は出さない
-  production: { inter: '', reward: '', banner: 'ca-app-pub-6411535997477460/6071635939' },
+  // AdMob の「パイナップル」（Android）の広告ユニット。空の種類は出さない
+  production: { inter: 'ca-app-pub-6411535997477460/6198794297', reward: 'ca-app-pub-6411535997477460/5238588925', banner: 'ca-app-pub-6411535997477460/6071635939' },
 };
 const RETRY = 20000, cap = globalThis.Capacitor;
 export const native = !!cap?.isNativePlatform?.();
