@@ -28,7 +28,7 @@
 | 全画面 | 始める・題名へ戻る・一時停止からの再開・もう1個むく（最初からむく） |
 | リワード | 金の目を取りそこねた時、同じ所からやり直す（1個につき5回まで） |
 
-- 広告ユニットIDは `src/ads.js` の `UNITS.production`（空の種類は出さない）。AdMob のアプリIDは `scripts/android-names.mjs`（今は Google のテスト用。差し替えて実行する）
+- 広告ユニットIDは `src/ads.js` の `UNITS.production`（空の種類は出さない）。AdMob のアプリIDは `scripts/android-names.mjs`（変えたら実行し直す）
 - 動作確認用の APK はテスト広告。Google Play 用の AAB だけ `ADMOB_MODE=production` で作る（GitHub Secrets に署名鍵の4つを登録すると、自動で作られる）
 - 手元で開く：`npm ci`、`npm run android:sync`、`npm run android:open`
 - アイコンとストア用の画像：`node tools/make-app-images.mjs <icon|ja|en>` のあと `python3 tools/make-app-icons.py`。掲載文は `docs/store/listing.md`
