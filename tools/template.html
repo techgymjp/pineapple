@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="%LANG%" dir="%DIR%"%AUTO%>
+<head>
+<meta charset="utf-8">
+<title>%TITLE%</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+%BASE%<meta name="description" content="%DESC%">
+<meta name="theme-color" content="#0d8f8b">
+<link rel="canonical" href="%URL%">
+%ALT%
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="%NAME%">
+<meta property="og:title" content="%TITLE%">
+<meta property="og:description" content="%DESC%">
+<meta property="og:url" content="%URL%">
+<meta property="og:image" content="%ROOT%assets/ogp.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="%NAME%">
+<meta property="og:locale" content="%LOCALE%">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="%TITLE%">
+<meta name="twitter:description" content="%DESC%">
+<meta name="twitter:image" content="%ROOT%assets/ogp.png">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="stylesheet" href="src/style.css">
+<link rel="modulepreload" href="vendor/three.module.min.js">
+<link rel="modulepreload" href="vendor/three.core.min.js">
+</head>
+<body data-screen="title">
+<canvas id="stage"></canvas>
+
+<main id="title">
+  <h1 data-t="title">%NAME%</h1>
+  <div class="menu">
+    <button id="start" class="main" disabled><span id="startText">%LOADING%</span><i id="bar"></i></button>
+    <button id="how" class="plain" data-t="how">%HOW%</button>
+    <button id="langOpen" class="link"></button>
+  </div>
+</main>
+
+<div id="hud">
+  <output id="remain"></output>
+  <div>
+    <button id="done" class="chip" data-t="done"></button>
+    <button id="gear" class="chip round" data-a="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h3m5 0h8"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="9.500" cy="17" r="2.500"/></svg></button>
+  </div>
+</div>
+<p id="hint" role="status"></p>
+
+<section id="result" class="sheet" hidden>
+  <p id="message"></p>
+  <dl>
+    <div><dt data-t="flesh"></dt><dd id="rFlesh"></dd></div>
+    <div><dt data-t="missed"></dt><dd id="rMissed"></dd></div>
+  </dl>
+  <div class="row"><button id="again" class="main" data-t="again"></button><button id="share" class="plain" data-t="share"></button></div>
+</section>
+
+<dialog id="howBox">
+  <h2 data-t="how"></h2>
+  <ol><li data-t="s1"></li><li data-t="s2"></li><li data-t="s3"></li></ol>
+  <p data-t="s4"></p><p data-t="s5"></p><p id="pcHelp"></p>
+  <button class="main close" data-t="close"></button>
+</dialog>
+<dialog id="setBox">
+  <h2 data-t="settings"></h2>
+  <label><span data-t="sound"></span><input type="checkbox" id="optSound" checked></label>
+  <label><span data-t="pale"></span><input type="checkbox" id="optPale"></label>
+  <label><span data-t="lang"></span><select id="optLang"></select></label>
+  <div class="row"><button id="restart" class="plain" data-t="restart"></button><button id="home" class="plain" data-t="home"></button></div>
+  <button class="main close" data-t="close"></button>
+</dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

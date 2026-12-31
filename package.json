@@ -1,0 +1,10 @@
+{
+  "name": "pineapple",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "npx --yes http-server . -c-1 -p 8080",
+    "build": "node tools/build-pages.mjs",
+    "test": "node --test test/lattice.test.js"
+  }
+}
