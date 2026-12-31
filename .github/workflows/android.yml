@@ -28,8 +28,9 @@ jobs:
     permissions:
       contents: write   # Release に APK を載せるため
     env:
+      # Google Play への登録と申請は techgymjp/play-publisher が行う（鍵もそちら）。ここでは、4つの鍵がそろう時だけ AAB も作る
       # 署名鍵が登録されているときだけ Google Play 用の AAB を作る
-      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
       VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4

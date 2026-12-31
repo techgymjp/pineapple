@@ -74,7 +74,7 @@ function nextGold() {
   // つながりが見えすぎないように、1つおきに置く。ただし正面から見える範囲に収める
   const gap = run.length >= goal.size * 2 && Math.abs(families.find(f => f.k === k(run)).dTheta) * goal.size * 2 < 2 ? 2 : 1, span = (goal.size - 1) * gap, at = Math.floor(rng() * (run.length - span));
   golds.k = k(run); gold = { ids: Array.from({ length: goal.size }, (_, i) => run[at + i * gap]), at: clock };
-  const mid = eyes[gold.ids[gold.ids.length >> 1]]; if (!ptr) phiTo = phi + wrap(-mid.theta - phi); snd.play('reveal'); // 指で回している時は、じゃましない
+  const mid = eyes[gold.ids[gold.ids.length >> 1]]; if (mode?.type !== 'turn') phiTo = phi + wrap(-mid.theta - phi); snd.play('reveal'); // 指で回している時は、じゃましない
   refresh(); stir(1);
   if (ads.available) snap = keep();
 }
@@ -101,9 +101,10 @@ async function redo() {
 
 /** 鎖が取れた時に、金の目がそろっていたかを見る */
 function judgeGold(r) {
+  if (gold?.done) return false; // 取ったばかり。次の金の目が出るまでは、数えない
   if (gold) {
     const got = gold.ids.filter(n => r.ids.some(e => e.n === n)).length, gone = gold.ids.some(n => eyes[n].state === PEELED);
-    if (got === gold.ids.length) { golds.push(true); let run = 0; for (let i = golds.length - 1; i >= 0 && golds[i]; i--) run++; addScore(C.goldPoints * run, r.head, true); snd.play('gold'); buzz(40); drip(r.head, 12, 1); hideRedo(); goldWait = setTimeout(() => gold && !final && nextGold(), 700); return true; }
+    if (got === gold.ids.length) { gold.done = true; golds.push(true); let run = 0; for (let i = golds.length - 1; i >= 0 && golds[i]; i--) run++; addScore(C.goldPoints * run, r.head, true); snd.play('gold'); buzz(40); drip(r.head, 12, 1); hideRedo(); goldWait = setTimeout(() => gold && !final && nextGold(), 700); return true; }
     if (gone) { golds.push(false); offerRedo(); nextGold(); return true; }
     return false;
   }
@@ -786,7 +787,7 @@ window.__pine = {
   finishTest: k => { for (const e of eyes) e.state = PEELED; used = { [k]: left }; best = 19; left = 0; finale(); },
   turnTo: v => { phi = v; stir(); }, groove, get eyes() { return eyes; }, lineOf, get families() { return families; }, stir, tick,
   /** 番号の実を出す。skip なら、皮がむけた所から */
-  ads, get redos() { return redos; },
+  ads, get redos() { return redos; }, pass: s => { if (timing && !final) time += s; },
   load: (n, skip = true, pluck = false) => { no = n; plucking = pluck; daily = ''; newFruit(skip); show('play'); }, setSkill: v => { skill = v; misses = 0; }, get gl() { return stage.renderer; },
 };
 // @web-only-end

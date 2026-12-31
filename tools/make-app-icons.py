@@ -19,4 +19,3 @@ for d, s in dict(ldpi=(240, 320), mdpi=(320, 480), hdpi=(480, 800), xhdpi=(720, 
     os.makedirs(f'{res}drawable-port-{d}', exist_ok=True); splash(*s).save(f'{res}drawable-port-{d}/splash.png')
 splash(480, 800).save(res + 'drawable/splash.png')
 os.makedirs('docs/store/play', exist_ok=True); near.resize((512, 512), Image.LANCZOS).save('docs/store/play/icon-512.png')
-g = src.crop([round(v * W) for v in (0, 125, 1000, 125 + 1000 * 500 / 1024)]).resize((1024, 500), Image.LANCZOS); g.save('docs/store/play/feature-graphic.png')

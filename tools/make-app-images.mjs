@@ -1,6 +1,6 @@
-// アプリのアイコン、起動画面、ストア用の画像を、本物の画面から作る： node tools/make-app-images.mjs <icon|ja|en>
+// アプリのアイコン、起動画面、ストア用の画像を、本物の画面から作る： node tools/make-app-images.mjs（言語ごとの画面は tools/make-store-shots.mjs）
 import { createRequire } from 'node:module'; import http from 'node:http'; import { readFile, mkdir } from 'node:fs/promises'; import { extname } from 'node:path';
-const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright'), part = process.argv[2];
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright'), part = 'icon';
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const srv = http.createServer(async (q, r) => { try { let p = q.url; if (p.endsWith('/')) p += 'index.html'; r.setHeader('content-type', types[extname(p)] || 'text/plain'); r.end(await readFile('.' + p)); } catch { r.statusCode = 404; r.end(); } }).listen(0);
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), icon = part === 'icon';
@@ -20,18 +20,5 @@ if (icon) {
     const g = P.gl, R = g.render.bind(g); g.render = (s, c) => { if (c.isPerspectiveCamera && c.zoom === 1) { c.zoom = .8; c.setViewOffset(1000, 1000, 0, -170, 1000, 1000); // 葉の先まで入れる
       } R(s, c); };
     P.stir(9); T(90); }); await p.waitForTimeout(500); await p.screenshot({ path: 'assets/app/render.png' });
-} else {
-  const dir = `docs/store/play/${part === 'ja' ? 'ja-JP' : 'en-US'}`; await mkdir(dir, { recursive: true }); let n = 1; const still = v => p.evaluate(v => { const g = __pine.gl; g.keep ||= g.render; g.render = v ? () => {} : g.keep; }, v);
-  await still(true);
-  // 描かずに2秒進めてから（輪が出そろう）、1回だけ描いて撮る
-  const shot = async () => { await still(true); await p.evaluate(() => __pine.stir(9)); await p.waitForTimeout(2000); await still(false); await p.evaluate(() => __pine.tick(1 / 60)); await still(true); await p.screenshot({ path: `${dir}/phone-${n++}.png` }); };
-  await p.evaluate(() => { __pine.load(0, false); T(40); }); await shot(); // 皮つき
-  await p.evaluate(() => { const d = (x, y, X, Y, n, up = true) => { F('pointerdown', x, y); for (let i = 1; i <= n; i++) { F('pointermove', x + (X - x) * i / n, y + (Y - y) * i / n); T(1); } if (up) F('pointerup', X, Y); T(30); }; d(80, 180, 240, 182, 14); d(80, 412, 240, 412, 14); const h = 640; window.d = d; });
-  await p.evaluate(() => { const P = __pine; if (P.s.phase === 'top') throw new Error('まだ切れていない'); d(180, 150, 180, 470, 40); F('pointerdown', 180, 150); for (let i = 1; i <= 24; i++) { F('pointermove', 180, 150 + i * 8); T(1); } }); await shot(); await p.evaluate(() => F('pointerup', 180, 342));
-  await p.evaluate(() => { __pine.load(0); chain(40, 8); T(150); });  await shot(); // 金の目
-  await p.evaluate(() => { const s = __pine.s; chain(s.gold[0], s.goldK); T(6); }); await shot();
-  await p.evaluate(() => { const P = __pine; P.load(0); const f = P.families[0]; for (let l = 0; l < 8; l++) for (const n of P.lineOf(l, 8)) { const e = P.eyes[n]; for (let q = -10; q <= 10; q++) P.groove.stamp(e.theta + f.dTheta * q / 20, e.y + f.dy * q / 20, .115, .14); } P.finishTest(8); });
-  await still(true); await p.waitForTimeout(1100); for (let i = 0; i < 40 && !(await p.evaluate(() => document.getElementById('count').textContent.length > 3)); i++) await p.evaluate(() => { for (let i = 0; i < 20; i++) __pine.tick(1 / 60); });
-  await still(false); await p.evaluate(() => __pine.tick(1 / 60)); await still(true); await p.screenshot({ path: `${dir}/phone-${n}.png` });
 }
 await b.close(); srv.close();

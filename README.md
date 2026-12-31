@@ -31,7 +31,7 @@
 - 広告ユニットIDは `src/ads.js` の `UNITS.production`（空の種類は出さない）。AdMob のアプリIDは `scripts/android-names.mjs`（変えたら実行し直す）
 - 動作確認用の APK はテスト広告。Google Play 用の AAB だけ `ADMOB_MODE=production` で作る（GitHub Secrets に署名鍵の4つを登録すると、自動で作られる）
 - 手元で開く：`npm ci`、`npm run android:sync`、`npm run android:open`
-- アイコンとストア用の画像：`node tools/make-app-images.mjs <icon|ja|en>` のあと `python3 tools/make-app-icons.py`。掲載文は `docs/store/listing.md`
+- アイコンとストア用の画像：`node tools/make-app-images.mjs` のあと `python3 tools/make-app-icons.py`。言語ごとの画面は `node tools/make-store-shots.mjs [言語,…]`。掲載文は `docs/store/listings/listings.json`（20言語）。Google Play への登録と申請は techgymjp/play-publisher から行う
 
 ## Web版
 

@@ -9,7 +9,7 @@
     "build:app": "node scripts/build-app.mjs",
     "android:sync": "npm run build:app && npx cap sync android",
     "android:open": "npx cap open android",
-    "test": "node --test test/lattice.test.js"
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "@capacitor-community/admob": "^8.2.1",
