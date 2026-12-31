@@ -15,7 +15,7 @@ const T = {
 ja: ['パイナップル', '目の並びに隠れたらせんの道を見つけて、くるくる彫る。つながって取れるのが気持ちいい皮むきゲーム。', 'はじめる', '準備しています', '遊び方',
   '茶色い目に触れると、道が光る', '光った道を1本、な\u2060ぞ\u2060っ\u2060て彫る', '彫り終えたら、端を引いてはがす', '速すぎると浅くなり、外れると実が減る', '実の外をなぞると、実が回る', 'マウスで操作。左右の矢印キーかホイールでも、実が回る', '閉じる',
   '茶色い目に触れる', '光った道を、1本なぞる', '端を引いて、はがす', '実の外をなぞると、実が回る', 'のこり {n}', 'できあがり', '設定', '音', '目の色を薄くする', '言語', '最初からむく', 'タイトルへ',
-  '残った実', '取り残した目', ['目が{n}つ、まだこちらを見ています'], 'もう、どの目も見ていません', 'もう1個むく', 'シェア', 'パイナップルを、らせんにむきました。残った実 {p}%、取り残した目 {n}。', 'コピーしました', 'この端末では3Dを表示できません'],
+  '残った実', '取り残した目', ['目が{n}つ、まだこちらを見ています', '目が{n}個、まだこちらを見ています'], 'もう、どの目も見ていません', 'もう1個むく', 'シェア', 'パイナップルを、らせんにむきました。残った実 {p}%、取り残した目 {n}。', 'コピーしました', 'この端末では3Dを表示できません'],
 en: ['Spiral Pineapple Peeling', 'Find the hidden spiral, carve along it, and lift out the eyes in one long chain. A satisfying pineapple peeling game.', 'Start', 'Getting ready', 'How to play',
   'Touch a brown eye and paths light up', 'Trace one glowing path to carve it', 'When it is carved, pull the end to peel it off', 'Too fast cuts shallow. Off the path wastes fruit', 'Drag outside the fruit to turn it', 'Play with the mouse. The left and right arrow keys or the wheel also turn the fruit', 'Close',
   'Touch a brown eye', 'Trace one glowing path', 'Pull the end to peel', 'Drag outside the fruit to turn it', '{n} left', 'Finish', 'Settings', 'Sound', 'Softer eye color', 'Language', 'Start over', 'Title screen',

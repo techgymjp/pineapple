@@ -140,7 +140,7 @@ function newFruit(skip = false) {
   ropes = []; ropeNow = mode = reveal = final = null; left = eyes.length; chains = best = 0; used = {}; chips = []; fade = open = tilt = 0; lift = phase === 'top' ? .27 : 0; phiTo = null; spin = 0; pickNo = 0;
   for (const e of eyes) Object.assign(e, { state: ROOTED, fam: null, weak: false, minD: 9, near: false, above: null, below: null, bornAt: -9, linkAt: -9 });
   if (stage) { stage.U.uFlow.value = -9; stage.U.uCount.value.w = 0; stage.knife.visible = false; }
-  $('count').textContent = ''; refresh(); stir(1);
+  $('count').textContent = ''; $('count').style.visibility = ''; refresh(); stir(1);
 }
 function refresh() {
   if (!t) return;
@@ -553,7 +553,7 @@ function finalStep(dt) {
   if (n >= (f.k ? 1.35 : .1)) { const l = left; final = null; U.uFlow.value = -9; result(l); }
 }
 function result(n) {
-  const words = n ? fmt(n === 1 ? t.left[0] : t.left.at(-1), { n }) : t.clean;
+  const words = n ? fmt(n < (lang === 'ja' ? 10 : 2) ? t.left[0] : t.left.at(-1), { n }) : t.clean;
   // 日本語は、読点の所だけで折り返す
   $('message').replaceChildren(...(lang === 'ja' ? words.split(/(?<=、)/) : [words]).map(w => { const s = document.createElement('span'); s.textContent = w; return s; }));
   $('rFlesh').textContent = percent() + '%'; $('rMissed').textContent = n;
@@ -570,8 +570,15 @@ function result(n) {
   // タイムの自己ベストは、目を全部取った時だけ、実の種類ごとに残す
   const tk = 'time.' + kind.name, was = +store.get(tk) || 0, sec = Math.floor(time), faster = !n && (!was || sec < was); if (faster) store.set(tk, sec);
   $('rTime').textContent = `${t.time} ${clockText(time)}` + (faster && was ? `  ${t.record}` : was ? `  (${t.best} ${clockText(was)})` : '') + (redos ? `  ${t.redo} ${redos}` : '');
-  show('result');
+  show('result'); fitCount();
 }
+/** 本数が結果の紙に隠れる時は、紙の中に出す */
+function fitCount() {
+  const c = $('count'), r = $('rCount'); if (screen !== 'result') return;
+  r.hidden = true; c.style.visibility = ''; if (!c.textContent || c.offsetTop + c.offsetHeight <= $('result').offsetTop) return;
+  r.textContent = c.textContent; r.hidden = false; c.style.visibility = 'hidden';
+}
+addEventListener('resize', fitCount);
 const percent = () => Math.round(groove.remaining * 100);
 
 // ================================================================ 画面へ反映
@@ -784,7 +791,7 @@ window.__pine = {
   eyeAt: n => { const e = eyes[n], p = stage.toScreen(e.theta + phi, e.y); return { x: p.x, y: p.y, front: Math.cos(e.theta + phi), state: e.state, wx: Math.sin(e.theta + phi) }; },
   ahead: (dy) => { const m = mode, y = m.h + dy, th = m.eye.theta + along(m.f, m.eye.y, y); const p = stage.toScreen(th + phi, clamp(y, -HALF, HALF)); return { x: p.x, y: p.y }; },
   /** 全部はがした後の姿にして、終わりの場面へ進む（tools/look.mjs） */
-  finishTest: k => { for (const e of eyes) e.state = PEELED; used = { [k]: left }; best = 19; left = 0; finale(); },
+  finishTest: (k, keep = 0) => { for (const e of eyes.slice(keep)) e.state = PEELED; used = { [k]: left - keep }; best = 19; left = keep; finale(); },
   turnTo: v => { phi = v; stir(); }, groove, get eyes() { return eyes; }, lineOf, get families() { return families; }, stir, tick,
   /** 番号の実を出す。skip なら、皮がむけた所から */
   ads, get redos() { return redos; }, pass: s => { if (timing && !final) time += s; },
