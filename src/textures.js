@@ -69,11 +69,11 @@ export function fiberMap(S = 256) {
 /** 目：乾いた花のあと。ささくれた縁、くぼんだ中心。返すのは [濃い色, 薄い色, 凹凸] */
 export function eyeMaps(S = 128) {
   const lump = tileNoise(6, 2), edge = tileNoise(17, 3), blot = tileNoise(9, 9), hair = tileNoise(46, 5), hair2 = tileNoise(80, 7), spot = tileNoise(20, 20), out = [0, 1, 2].map(() => new Uint8Array(S * S * 4));
-  const ramp = [[0, [30, 14, 6]], [.16, [52, 27, 12]], [.3, [134, 90, 48]], [.44, [88, 50, 23]], [.62, [66, 34, 14]], [.78, [122, 70, 24]], [1, [186, 116, 34]]];
+  const ramp = [[0, [30, 14, 6]], [.16, [52, 27, 12]], [.3, [150, 100, 50]], [.44, [104, 60, 24]], [.62, [92, 50, 16]], [.78, [150, 90, 24]], [1, [222, 160, 36]]];
   const pick = t => { let i = 0; while (i < ramp.length - 2 && ramp[i + 1][0] < t) i++; const [a, p] = ramp[i], [b, q] = ramp[i + 1], k = Math.max(0, Math.min(1, (t - a) / (b - a))); return p.map((v, m) => mix(v, q[m], k)); };
   for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
     const x = (i + .5) / S * 2 - 1, y = (j + .5) / S * 2 - 1, a = Math.atan2(y, x) / TAU + .5, r0 = Math.hypot(x * 1.0, y * 1.14);
-    const r = r0 / (.84 + (lump(a, .3) - .5) * .42 + (edge(a, .3) - .5) * .12), k = (j * S + i) * 4;
+    const r = r0 / (.84 + (lump(a, .3) - .5) * .2 + (edge(a, .3) - .5) * .12), k = (j * S + i) * 4;
     const f = hair(a + r * .03, r * .5) * .6 + hair2(a - r * .02, r * .4) * .4;
     const s1 = spot(x * .5 + .5, y * .5 + .5), s2 = blot(x * .5 + .5, y * .5 + .5), al = smooth(1.06, .7, r + (f - .5) * .2 + (s1 - .5) * .22), c = pick(Math.max(0, Math.min(1, r + (f - .5) * .12 + (s2 - .5) * .34))), l = .72 + f * .34 + s1 * .4;
     const hgt = smooth(.05, .36, r) * .7 + smooth(1, .6, r) * .3 + ((f - .5) * .3 + (s1 - .5) * .5 + (s2 - .5) * .5) * smooth(.1, .4, r);
@@ -128,3 +128,24 @@ export function dappleMap(S = 512) {
   });
 }
 export const blobMap = () => paint(64, 64, x => { const g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, 'rgba(24,10,4,.75)'); g.addColorStop(.5, 'rgba(24,10,4,.4)'); g.addColorStop(1, 'rgba(24,10,4,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
+/** 果汁の粒：RG=傾き、B=粒の中かどうか、A=粒の縁 */
+export function beadMap(S = 256) {
+  const data = new Uint8Array(S * S * 4); for (let i = 0; i < S * S; i++) { data[i * 4] = data[i * 4 + 1] = 128; }
+  const put = [];
+  for (let tries = 0; tries < 2600 && put.length < 150; tries++) {
+    const r = (.006 + Math.pow(rnd(), 3.2) * .026) * S, x = rnd() * S, y = rnd() * S;
+    if (put.some(q => { const dx = Math.abs(q[0] - x), dy = Math.abs(q[1] - y); return Math.hypot(Math.min(dx, S - dx), Math.min(dy, S - dy)) < q[2] + r + 1.5; })) continue;
+    put.push([x, y, r]); const sx = 1 + (rnd() - .5) * .3, c = Math.ceil(r * 1.3);
+    for (let j = -c; j <= c; j++) for (let i = -c; i <= c; i++) {
+      const q = Math.hypot(i * sx, j / sx * (j < 0 ? .86 : 1)) / r; if (q > 1.1) continue;
+      const k = ((((Math.round(y) + j) % S + S) % S) * S + ((Math.round(x) + i) % S + S) % S) * 4, m = smooth(1.1, .85, q), a = Math.min(1, q);
+      data[k] = b8(.5 - i * sx / r * .5 * a * m); data[k + 1] = b8(.5 - j / sx / r * .5 * a * m); data[k + 2] = b8(m); data[k + 3] = b8(smooth(.45, 1, q) * m);
+    }
+  }
+  return tex(data, S, S, true);
+}
+/** まな板ににじむ果汁の形 */
+export const juiceMap = () => { const n = tileNoise(9, 3), m = tileNoise(24, 6); return paint(256, 256, x => {
+  const im = x.createImageData(256, 256); for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) {
+    const u = i / 128 - 1, v = j / 128 - 1, r = Math.hypot(u, v) * 1.2, a = Math.atan2(v, u) / TAU + .5, e = .98 + (n(a, .2) - .5) * .34 + (m(a, .4) - .5) * .08, t = smooth(e, e - .03, r) * 215, k = (j * 256 + i) * 4;
+    im.data[k] = im.data[k + 1] = im.data[k + 2] = t; im.data[k + 3] = 255; } x.putImageData(im, 0, 0); }); };

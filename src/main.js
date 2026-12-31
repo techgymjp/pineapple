@@ -137,8 +137,9 @@ function decide() {
     if (d < C.decidePx) return;
     // まだ彫っていない目の方へ動かしたら続きを彫る。それ以外は引っぱる
     for (const s of [1, -1]) {
-      let n = e.n + s * e.fam.k; while (eyes[n]?.state === PEELED) n += s * e.fam.k;
-      const o = eyes[n]; if (!o || (o.state === LOOSE && !o.weak)) continue;
+      // その先に、残った目か浅い目が1つでもあるか
+      let n = e.n + s * e.fam.k; while (eyes[n] && (eyes[n].state === PEELED || (eyes[n].state === LOOSE && !eyes[n].weak))) n += s * e.fam.k;
+      if (!eyes[n]) continue;
       const v = screenDir(e, e.fam, s);
       if ((v.x * dx + v.y * dy) / d > .82) { reveal = { eye: e, reach: 9, fams: families, w: families.map(f => +(f === e.fam)) }; return beginCarve(e, e.fam, v); }
     }
@@ -170,7 +171,7 @@ function carveStep(dt) {
   const tx = hold(ptr.x + m.ox * (1 - k) + m.dir.x * C.bladeLeadPx * k) + m.extra, ty = ptr.y + m.oy * (1 - k) + m.dir.y * C.bladeLeadPx * k;
   const a = 1 - Math.exp(-dt / C.fingerSmooth), gx = (tx - m.x) * a, gy = (ty - m.y) * a;
   const steps = Math.max(1, Math.ceil(Math.hypot(gx, gy) / (stage.pxPerUnit * .04)));
-  let path = 0, h;
+  const slice = clamp(realDt, .001, .25) / steps; let h; // 速さは実際の時間で測る（遅い端末でも同じ判定にする）
   for (let i = 0; i < steps && mode === m; i++) {
     m.x += gx / steps; m.y += gy / steps;
     h = stage.surface(m.x, m.y);
@@ -181,14 +182,14 @@ function carveStep(dt) {
     let th = h.theta - phi, ds = surfaceDist(th, y, m.theta, m.h);
     const err = pathError(th, y, m.eye, f);
     if (Math.abs(err) < .6) { const fix = err * (1 - Math.exp(-ds / C.settle)); phi += fix; th -= fix; }
-    ds = surfaceDist(th, y, m.theta, m.h); path += ds;
+    ds = surfaceDist(th, y, m.theta, m.h);
+    m.speed += (ds / slice - m.speed) * (1 - Math.exp(-slice / .07));
     m.off = Math.abs(pathError(th, y, m.eye, f)) * f.sin > C.weakWidth * .8;
     const deep = 1 - .72 * smooth(C.fastSpeed, C.tooFastSpeed, m.speed);
     const n = Math.max(1, Math.ceil(ds / .028)), dT = wrap(th - m.theta), t0 = m.theta, y0 = m.h;
     for (let j = 1; j <= n && mode === m; j++) cutAt(t0 + dT * j / n, y0 + (y - y0) * j / n, deep);
     m.theta = th; m.h = y;
   }
-  m.speed += (path / Math.max(dt, .001) - m.speed) * (1 - Math.exp(-dt / .07));
   snd.carve(m.speed, m.off);
   if (mode !== m) return;
   if (h) { place(tmp, h.theta, m.h, -.05); stage.knife.position.copy(tmp); stage.knife.visible = true; }
@@ -403,7 +404,7 @@ function pose(dt) {
 }
 
 // ================================================================ 毎コマ
-let last = 0, drawn = 0;
+let last = 0, drawn = 0, realDt = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const raw = (now - last) / 1000, dt = clamp(raw, .001, .05); last = now; clock += dt;
@@ -411,9 +412,10 @@ function frame(now) {
   if (clock > awake) return; // 動いていない時は描かない（電池と発熱のため）
   const step2 = screen === 'title' ? Math.min(.05, (now - drawn) / 1000) : dt; drawn = now;
   if (screen !== 'title') stage.watchSpeed(raw);
-  tick(step2);
+  tick(step2, raw);
 }
-function tick(dt) {
+function tick(dt, real = dt) {
+  realDt = real;
   if (ptr && mode) {
     if (mode.type === 'carve') { carveStep(dt); stir(.3); }
     else if (mode.type === 'pull') { pullStep(); stir(.3); }

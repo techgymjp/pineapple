@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { CONFIG as C } from './config.js';
 import { TAU, HALF, radiusAt, eyes } from './lattice.js';
 import { MW, MH, LITE } from './groove.js';
-import { rnd, tileNoise, fleshMap, fiberMap, eyeMaps, woodMap, ringMap, dappleMap, blobMap } from './textures.js';
+import { rnd, tileNoise, fleshMap, fiberMap, eyeMaps, woodMap, ringMap, dappleMap, blobMap, beadMap, juiceMap } from './textures.js';
 
 const V3 = THREE.Vector3;
 export const FLOOR = -HALF - .07;
@@ -21,14 +21,14 @@ export function createStage(canvas) {
   const camera = new THREE.PerspectiveCamera(28, 1, 1, 40);
   const env = environment(renderer);
   const makeSun = size => {
-    const sun = new THREE.DirectionalLight('#ffedcc', 3.5); sun.position.copy(SUN).multiplyScalar(9);
+    const sun = new THREE.DirectionalLight('#fff7e8', 3.5); sun.position.copy(SUN).multiplyScalar(9);
     sun.castShadow = true; sun.shadow.mapSize.set(size, size); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02;
     Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 20 }); return sun;
   };
   const back = buildMarket(env, makeSun(LITE ? 1024 : 2048)); // 背景は、1枚の絵にしてから使う
   const scene = new THREE.Scene(); 
   // スマホでは、まわりの映りこみを刃だけにして、実は簡単な光で照らす（つやは実の計算の中で足す）
-  if (LITE) scene.add(new THREE.HemisphereLight('#dbe6e4', '#b98a5c', 1.75)); else { scene.environment = env; scene.environmentIntensity = .62; }
+  if (LITE) scene.add(new THREE.HemisphereLight('#f2f4ea', '#e0b86a', 1.85)); else { scene.environment = env; scene.environmentIntensity = .62; }
   scene.add(makeSun(1024));
 
   // --- 実 ---
@@ -37,7 +37,7 @@ export function createStage(canvas) {
   map.wrapS = THREE.RepeatWrapping; map.minFilter = map.magFilter = THREE.LinearFilter; map.needsUpdate = true;
   const fiber = fiberMap();
   const U = {
-    uMap: { value: map }, uFlesh: { value: LITE ? fleshMap(768, 320) : fleshMap(1024, 448) }, uFiber: { value: fiber },
+    uMap: { value: map }, uFlesh: { value: LITE ? fleshMap(768, 320) : fleshMap(1024, 448) }, uFiber: { value: fiber }, uBead: { value: beadMap() },
     uSun: { value: SUN.clone() }, uPale: { value: 0 }, uDim: { value: 0 },
     uPath: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uPathY: { value: new V3() },
     uReach: { value: 0 }, uFlow: { value: -9 },
@@ -49,15 +49,19 @@ export function createStage(canvas) {
   const board = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.33, .1, 64), [bark, new THREE.MeshStandardMaterial({ map: ringMap(LITE ? 256 : 512), roughness: .55 }), bark]);
   board.position.y = FLOOR + .02; board.receiveShadow = true; fruit.add(board);
 
+  // まな板に、にじんだ果汁
+  const juice = new THREE.Mesh(new THREE.RingGeometry(.7, 1.2, 64, 3), new THREE.MeshStandardMaterial({ color: '#c98a1c', roughness: .05, transparent: true, alphaMap: juiceMap(), depthWrite: false, envMap: env, envMapIntensity: .8 }));
+  juice.rotation.x = -Math.PI / 2; juice.position.y = FLOOR + .0745; fruit.add(juice);
+
   // --- 目（表の茶色い部分と、下についてくる実）、目をつなぐ細い実、台に落ちる影 ---
   const [dark, pale, bump] = eyeMaps(LITE ? 96 : 128);
   const eyeMat = new THREE.MeshStandardMaterial({ map: dark, bumpMap: LITE ? null : bump, bumpScale: 2.2, roughness: .62, transparent: true, depthWrite: false });
   const eyeMesh = new THREE.InstancedMesh(eyePatch(), eyeMat, C.eyeCount);
-  const pulp = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .3, side: THREE.DoubleSide, emissive: '#d07a08', emissiveIntensity: .16 });
+  const pulp = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .2, side: THREE.DoubleSide, emissive: '#e0a010', emissiveIntensity: .2 });
   const plugMesh = new THREE.InstancedMesh(plugGeometry(), pulp, C.eyeCount);
   const linkMesh = new THREE.InstancedMesh(stripGeometry(), pulp, C.eyeCount);
   const blobMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: blobMap(), transparent: true, depthWrite: false }), C.eyeCount);
-  const dropMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(.024, 7, 5), new THREE.MeshStandardMaterial({ color: '#ffd76a', roughness: .08 }), 40);
+  const dropMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(.024, 7, 5), new THREE.MeshStandardMaterial({ color: '#ffe05a', roughness: .08 }), 40);
   blobMesh.renderOrder = -1; eyeMesh.renderOrder = 2;
   const moving = [eyeMesh, plugMesh, linkMesh, blobMesh, dropMesh];
   for (const m of moving) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
@@ -230,13 +234,13 @@ function fruitMaterial(U) {
       float th = uv.x * 6.2831853;
       vEr = normalMatrix * vec3(sin(th), 0., cos(th)); vEt = normalMatrix * vec3(cos(th), 0., -sin(th)); vEy = normalMatrix * vec3(0., 1., 0.);`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D uMap, uFlesh, uFiber; uniform vec3 uSun; uniform vec4 uPath[3]; uniform float uPale, uDim, uReach, uFlow;
+      uniform sampler2D uMap, uFlesh, uFiber, uBead; uniform vec3 uSun; uniform vec4 uPath[3]; uniform float uPale, uDim, uReach, uFlow;
       varying vec2 vMap, vCap; varying float vR, vDr; varying vec3 vEr, vEt, vEy;
       const float TAU = 6.2831853; const float SPAN = ${(2 * HALF).toFixed(5)};
       float dAt(vec2 m) { return texture2D(uMap, m).r; }`)
       .replace('#include <color_fragment>', `
-      float dep = dAt(vMap), glow = 0., shade = 0., wet, cut = 0.; vec3 flesh; vec4 fl, fb;
-      const vec3 PALE = vec3(.96, .74, .22), MID = vec3(.95, .60, .06), DEEP = vec3(.86, .40, .008);
+      float dep = dAt(vMap), glow = 0., shade = 0., wet, cut = 0.; vec3 flesh; vec4 fl, fb, bead = vec4(.5, .5, 0., 0.);
+      const vec3 PALE = vec3(.94, .77, .20), MID = vec3(.94, .63, .022), DEEP = vec3(.90, .44, .001);
       if (vCap.x > .5) {
         // 切り口：芯、放射状の繊維、外側の濃い実
         float t = vCap.y, a = vMap.x;
@@ -248,10 +252,11 @@ function fruitMaterial(U) {
       } else {
         fl = texture2D(uFlesh, vMap); fb = texture2D(uFiber, vMap * vec2(11., 4.6));
         vec4 fc = texture2D(uFiber, vMap * vec2(3., 1.3) + .37);
+        bead = texture2D(uBead, vMap * vec2(4., 1.7)); bead.rgb = mix(vec3(.5, .5, 0.), bead.rgb, 1.);
         cut = clamp(dep / ${C.grooveDepth.toFixed(3)}, 0., 1.2); wet = fc.a;
         flesh = mix(PALE, MID, clamp(fl.a * 1.1 + (fc.b - .5) * .5, 0., 1.));
-        flesh = mix(flesh, DEEP, clamp(fb.b * .42 + cut * mix(.42, .2, uPale) - .08, 0., 1.));
-        flesh = mix(flesh, vec3(.46, .20, .035), fl.b * (1. - smoothstep(.05, .45, cut)) * mix(.62, .16, uPale));
+        flesh = mix(flesh, DEEP, clamp(fb.b * .55 + (fc.b - .4) * .35 + cut * mix(.42, .2, uPale) - .1, 0., 1.));
+        flesh = mix(flesh, vec3(.62, .33, .02), fl.b * (1. - smoothstep(.05, .45, cut)) * mix(.5, .14, uPale));
         // 強い日差しが溝に落とす影
         float a = vMap.x * TAU; vec3 er = vec3(sin(a), 0., cos(a)), et = vec3(cos(a), 0., -sin(a));
         float lr = dot(uSun, er), lt = dot(uSun, et), ly = uSun.y;
@@ -272,7 +277,8 @@ function fruitMaterial(U) {
         float w = y - uFlow; glow += (smoothstep(-1.1, 0., w) * smoothstep(.1, 0., w)) * smoothstep(.02, .1, dep) * .7;
       }
       flesh *= 1. - uDim * (1. - min(1., glow * 1.5));
-      diffuseColor.rgb *= flesh * (1. - shade * .5);`)
+      flesh *= 1. - bead.a * mix(.05, .42, smoothstep(.35, .75, bead.g)) + bead.b * smoothstep(.52, .2, bead.g) * .3; // 粒の上は暗く、下に光が集まる
+      diffuseColor.rgb *= flesh * mix(vec3(1.), vec3(.74, .50, .22), shade); // 影は茶色くせず、濃い黄金色に`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp(mix(.10, .52, wet) + fb.b * .1 - cut * .05 + shade * .3 + fl.b * .1 * (1. - vCap.x), .14, .9);`)
       .replace('#include <normal_fragment_begin>', `
       float faceDirection = 1.; vec3 normal; vec2 fine = (fb.rg - .502) * 1.;
@@ -288,11 +294,11 @@ function fruitMaterial(U) {
       .replace('#include <emissivemap_fragment>', `
       // 果肉の中で広がる光（少し透けて見える）
       float thru = smoothstep(-.75, .8, dot(normal, normalize((viewMatrix * vec4(${SUN.toArray().map(v => v.toFixed(4)).join(',')}, 0.)).xyz)));
-      totalEmissiveRadiance += flesh * flesh * vec3(1.15, .85, .5) * (.04 + .27 * thru) * (1. - shade * .35) + vec3(1., .93, .66) * glow * 1.5;
+      totalEmissiveRadiance += flesh * vec3(1., .82, .3) * (.07 + .21 * thru + bead.b * .05 + cut * .05) * (1. - shade * .3) + vec3(1., .93, .66) * glow * 1.5;
       // 果汁のつや：横からの明るい入口が、濡れた所だけに細く光る
-      vec3 eye = normalize(vViewPosition), n2 = normalize(normal + (vEt * fine.x + vEy * fine.y) * .55);
-      float dry = smoothstep(.35, .62, wet + fb.b * .16) , s1 = max(0., dot(n2, normalize(vec3(-.62, .10, .78) + eye))), s2 = max(0., dot(n2, normalize(vec3(.9, .05, .35) + eye)));
-      totalEmissiveRadiance += vec3(1., .97, .88) * ((pow(s1, 190.) * 1.5 + pow(s1, 34.) * .13) * (1. - dry * .85) + pow(s2, 70.) * .22 * (1. - dry * .7)) * (1. - shade * .8) * (1. - vCap.x * .7);`);
+      vec3 eye = normalize(vViewPosition), n2 = normalize(mix(normal + (vEt * fine.x + vEy * fine.y) * .36, normal * .55 + (vEt * (bead.r - .502) + vEy * (bead.g - .502)) * 1.7, bead.b));
+      float dry = smoothstep(.42, .7, wet + fb.b * .16) * (1. - bead.b), s1 = max(0., dot(n2, normalize(vec3(-.62, .10, .78) + eye))), s2 = max(0., dot(n2, normalize(vec3(.9, .05, .35) + eye)));
+      totalEmissiveRadiance += vec3(1., .97, .88) * ((pow(s1, 170.) * 1.7 + pow(s1, 26.) * .15) * (1. - dry * .85) + pow(s2, 70.) * .22 * (1. - dry * .7)) * (1. - shade * .8) * (1. - vCap.x * .7);`);
   };
   return m;
 }
@@ -311,7 +317,7 @@ function finish(pos, idx, uv, col) {
   if (g.attributes.normal.getY(0) < 0) { for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]]; g.setIndex(idx); g.computeVertexNormals(); }
   return g;
 }
-const flesh = (deep, k = 1) => [mixf(.92, .80, deep) * k, mixf(.62, .36, deep) * k, mixf(.13, .012, deep) * k];
+const flesh = (deep, k = 1) => [mixf(.93, .90, deep) * k, mixf(.74, .52, deep) * k, mixf(.12, .004, deep) * k];
 const mixf = (a, b, t) => a + (b - a) * t;
 /** 目の下についてくる、くさび形の実 */
 function plugGeometry() {
@@ -349,7 +355,7 @@ function buildKnife(env) {
 function buildMarket(env, sun) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#12383a'); scene.environment = env; scene.environmentIntensity = .62; scene.add(sun);
   const wallMap = woodMap(LITE ? 512 : 1024, 9, [66, 142, 134], [28, 84, 84]); wallMap.wrapS = THREE.RepeatWrapping; wallMap.repeat.set(1.6, 1);
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(26, 14), new THREE.MeshStandardMaterial({ map: wallMap, roughness: .8, color: '#ffffff', emissive: '#1c5a54', emissiveIntensity: .35 }));
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(26, 14), new THREE.MeshStandardMaterial({ map: wallMap, roughness: .8, color: '#ffffff', emissive: '#1c5a54', emissiveIntensity: .7 }));
   wall.position.set(0, 2.4, -5.5); wall.receiveShadow = true; scene.add(wall);
   // 日よけの影は、壁の上半分に落ちる
   const shadeMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',

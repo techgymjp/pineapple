@@ -17,12 +17,21 @@ const run = await p.evaluate(() => { const l = __pine.eyes.filter(e => e.state =
 const g = await E(run[0]); await p.mouse.move(g.x, g.y); await p.mouse.down(); for (let i = 1; i < 14; i++) { await p.mouse.move(g.x + i * 9, g.y + i * 5); await wait(25); } await wait(200); await idle(); await p.mouse.up(); await wait(300);
 s = await S(); console.log('切れた後', s, run); assert.equal(s.left, 148); assert.equal((await E(run[2])).state, 0); assert.equal(s.loose, run.length - 3);
 // 3 とても速くなぞると、浅くなる
-await p.evaluate(() => __pine.turnTo(-__pine.eyes[60].theta)); await wait(200); await drag(39, 123, 3); s = await S(); console.log('速すぎ', s); assert.ok(s.weak > 0);
+await p.evaluate(() => __pine.turnTo(-__pine.eyes[60].theta)); await wait(200); 
+// 描画の速さに左右されないように、1コマ1/60秒で進める
+const stroke = frames => p.evaluate(frames => {
+  const c = document.getElementById('stage'), a = __pine.eyeAt(18), b = __pine.eyeAt(144), fire = (k, x, y) => c.dispatchEvent(new PointerEvent(k, { pointerId: 7, clientX: x, clientY: y, bubbles: true }));
+  fire('pointerdown', a.x, a.y); __pine.tick(1 / 60);
+  for (let i = 1; i <= frames; i++) { fire('pointermove', a.x + (b.x - a.x) * i / frames, a.y + (b.y - a.y) * i / frames); __pine.tick(1 / 60); }
+  for (let i = 0; i < 12; i++) __pine.tick(1 / 60); fire('pointerup', b.x, b.y);
+}, frames);
+await stroke(6); s = await S(); console.log('速すぎ', s.weak, s.loose); assert.ok(s.weak > 0);
+await stroke(110); s = await S(); console.log('ゆっくり彫り直す', s.weak, s.loose); assert.equal(s.weak, 0);
 // 4 実の外をなぞると回る
 const before = s.phi; await p.mouse.move(60, 640); await p.mouse.down(); await p.mouse.move(200, 640, { steps: 6 }); await wait(100); await p.mouse.up(); s = await S(); assert.ok(s.phi - before > .3); console.log('回る OK');
 // 5 薄い色、終わり、シェア
 await p.click('#gear'); await p.check('#optPale'); await p.click('#setBox .close'); await wait(300); if (process.argv[2]) await p.screenshot({ path: process.argv[2] + '/pale.png' });
-await p.click('#done'); await p.waitForSelector('#result:not([hidden])', { timeout: 30000 }); console.log(await p.innerText('#message'));
+await p.evaluate(() => import('./src/config.js').then(m => { m.CONFIG.finalSpinSeconds = 1; })); await p.click('#done'); await p.waitForSelector('#result:not([hidden])', { timeout: 30000 }); console.log(await p.innerText('#message'));
 await p.context().route(/x\.com|twitter\.com/, r => r.fulfill({ body: 'ok' }));
 const [pop] = await Promise.all([p.context().waitForEvent('page'), p.click('#share')]); await wait(300);
 const u = new URL(pop.url()); console.log(u.searchParams.get('text'), u.searchParams.get('url')); assert.match(u.searchParams.get('text'), /#techgym/); assert.equal(u.searchParams.get('url'), 'https://techgymjp.github.io/pineapple/en/');
